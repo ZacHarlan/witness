@@ -89,8 +89,13 @@ const GameStateBaseSchema = z.object({
   chapterComplete: z.boolean(),
   playTimeMs: z.number().nonnegative(),
 });
-/** The story state at one moment, with no decision snapshots inside it. */
-export type GameStateSnapshot = z.infer<typeof GameStateBaseSchema>;
+/**
+ * The story state at one moment, with no decision snapshots inside it and no
+ * reflection: the player's own words are never copied into a snapshot, so
+ * "reflection text stays in one place" holds by construction.
+ */
+const GameStateSnapshotSchema = GameStateBaseSchema.omit({ reflection: true });
+export type GameStateSnapshot = z.infer<typeof GameStateSnapshotSchema>;
 
 /** Where a decision was put to the player, so replay can put it to them again. */
 export const DecisionResumeSchema = z.discriminatedUnion('kind', [
@@ -109,7 +114,7 @@ export type DecisionResume = z.infer<typeof DecisionResumeSchema>;
 export const DecisionPointSchema = z.object({
   choiceId: z.string().min(1),
   resume: DecisionResumeSchema,
-  state: GameStateBaseSchema,
+  state: GameStateSnapshotSchema,
 });
 /** @public Domain-model type (the persisted snapshot shape). */
 export type DecisionPoint = z.infer<typeof DecisionPointSchema>;

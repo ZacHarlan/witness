@@ -139,6 +139,57 @@ describe('GameRuntime replay from a choice', () => {
   });
 });
 
+describe('GameRuntime autosave slot', () => {
+  const finishedAuto = async (services: Awaited<ReturnType<typeof makeServices>>) => {
+    const finished = await createHarness();
+    finished.session.dispatch([{ type: 'completeChapter' }]);
+    await services.saves.save(TEST_PROFILE.id, 'auto', loadJericho(), finished.state());
+    return JSON.stringify(
+      await services.saves.load(saveId(TEST_PROFILE.id, 'road-to-jericho', 'auto')),
+    );
+  };
+
+  it('autosaves a run loaded from the replay slot into that slot, never the finished autosave', async () => {
+    const services = await makeServices();
+    const chapter = loadJericho();
+    const before = await finishedAuto(services);
+    const h = await createHarness();
+    const save = services.saves.build(TEST_PROFILE.id, 'replay', chapter, h.state());
+    const runtime = new GameRuntime(
+      services,
+      chapter,
+      TEST_PROFILE,
+      { save, fromVersion: CURRENT_SAVE_VERSION },
+      () => undefined,
+    );
+    // An ordinary save request, with no slot named: the debounced autosave decides.
+    runtime.bus.emit({ type: 'SaveRequested', reason: 'scene-change' });
+    await waitFor(async () =>
+      expect((await services.saves.list(TEST_PROFILE.id)).saves.map((s) => s.slot)).toContain(
+        'replay',
+      ),
+    );
+    expect(
+      JSON.stringify(await services.saves.load(saveId(TEST_PROFILE.id, chapter.id, 'auto'))),
+    ).toBe(before);
+    runtime.dispose();
+    await runtime.autosaver.settled();
+  });
+
+  it('autosaves an ordinary run into the autosave slot', async () => {
+    const services = await makeServices();
+    const runtime = new GameRuntime(services, loadJericho(), TEST_PROFILE, null, () => undefined);
+    runtime.bus.emit({ type: 'SaveRequested', reason: 'scene-change' });
+    await waitFor(async () =>
+      expect((await services.saves.list(TEST_PROFILE.id)).saves.map((s) => s.slot)).toEqual([
+        'auto',
+      ]),
+    );
+    runtime.dispose();
+    await runtime.autosaver.settled();
+  });
+});
+
 describe('GameViewport', () => {
   it('releases the world on unmount, so StrictMode never leaves a duplicate', async () => {
     const { runtime } = await makeRuntime();

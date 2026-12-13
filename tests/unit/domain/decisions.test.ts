@@ -68,6 +68,18 @@ describe('decision snapshots', () => {
     expect(GameStateSchema.safeParse(later?.state).success).toBe(true);
   });
 
+  it('never copies the reflection into a snapshot, and a replay starts without one', () => {
+    const written = at(start(), {
+      reflection: { text: 'Private words about the road.', savedAtMs: 5 },
+    });
+    const kept = captureDecision(written, 'choice-a', talk);
+    expect(JSON.stringify(kept.decisions)).not.toContain('Private words');
+    expect(snapshotOf(written)).not.toHaveProperty('reflection');
+    const replay = replayFrom(kept, 'choice-a');
+    expect(replay?.state.reflection).toBeNull();
+    expect(GameStateSchema.safeParse(replay?.state).success).toBe(true);
+  });
+
   it('has nothing to replay for a choice that was never put to the player', () => {
     expect(replayFrom(start(), 'choice-a')).toBeNull();
   });

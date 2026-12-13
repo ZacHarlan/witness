@@ -4,7 +4,6 @@ import type { GameSettings } from '@/domain/settings';
 import type { Chapter } from '@/domain/chapter';
 import type { PlayerProfile } from '@/domain/profile';
 import { replayFrom } from '@/domain/decisions';
-import { CURRENT_SAVE_VERSION } from '@/domain/save';
 import { shouldPlayTeaser } from '@/domain/teaser';
 import { useStore } from '@/features/common/hooks';
 import { Captions } from '@/features/hud/Hud';
@@ -20,6 +19,7 @@ import { attachGamepad } from '@/infrastructure/input/gamepad-source';
 import { attachKeyboard } from '@/infrastructure/input/keyboard-source';
 import { ErrorBoundary } from './ErrorBoundary';
 import { GameRuntime } from './game-runtime';
+import { leaveRun, prepareReplay } from './run-handover';
 import type { AppServices } from './services';
 import { updatesAtOnce } from './update-policy';
 
@@ -216,17 +216,9 @@ export function App({ services }: { services: AppServices }) {
     setScreen({ name: 'chapters', profile });
   };
 
-  /** Leave the finished chapter; its last autosave is written before anything else starts. */
-  const leaveRun = async (runtime: GameRuntime): Promise<PlayerProfile> => {
-    runtime.dispose();
-    await runtime.autosaver.settled();
-    const profiles = await services.profiles.list();
-    return profiles.find((p) => p.id === runtime.profile.id) ?? runtime.profile;
-  };
-
   // From the summary: the chapter after this one, by the chapter list's New game path.
   const nextChapter = async (runtime: GameRuntime, chapterId: string) => {
-    const profile = await leaveRun(runtime);
+    const profile = await leaveRun(services, runtime);
     await startChapter(profile, chapterId, null);
   };
 
@@ -234,16 +226,12 @@ export function App({ services }: { services: AppServices }) {
   // player. The new run is saved in its own slot, so the finished run's autosave and
   // manual saves are never written to.
   const tryAgain = async (runtime: GameRuntime, choiceId: string) => {
-    const replay = replayFrom(runtime.session.state, choiceId);
-    if (!replay) return;
+    if (!replayFrom(runtime.session.state, choiceId)) return;
     setScreen({ name: 'loading' });
     try {
-      const profile = await leaveRun(runtime);
-      const { chapter } = runtime;
-      const saved = await services.saves.save(profile.id, 'replay', chapter, replay.state);
-      if (!saved) services.logger.warn('The replay could not be saved before it began');
-      const save = services.saves.build(profile.id, 'replay', chapter, replay.state);
-      await launch(profile, chapter, { save, fromVersion: CURRENT_SAVE_VERSION }, replay.resume);
+      const start = await prepareReplay(services, runtime, choiceId);
+      if (!start) return;
+      await launch(start.profile, start.chapter, start.restored, start.resume);
     } catch (error) {
       failed(error);
     }

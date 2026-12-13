@@ -31,9 +31,12 @@ export function choicesRecordedByLines(dialogue: Dialogue): string[] {
   return [...ids];
 }
 
-/** Everything but the decision snapshots: what a snapshot holds. */
+/**
+ * What a snapshot holds: the state without the decision snapshots (they never
+ * nest) and without the reflection (the player's words are never copied).
+ */
 export function snapshotOf(state: GameState): GameStateSnapshot {
-  const { decisions: _decisions, ...rest } = state;
+  const { decisions: _decisions, reflection: _reflection, ...rest } = state;
   return rest;
 }
 
@@ -74,7 +77,8 @@ export function replayFrom(state: GameState, choiceId: string): Replay | null {
     Object.entries(state.decisions).filter(([id]) => madeBefore.has(id)),
   );
   return {
-    state: { ...point.state, decisions: { ...kept, [choiceId]: point } },
+    // A replay starts before any reflection was written, as the run it came from did.
+    state: { ...point.state, reflection: null, decisions: { ...kept, [choiceId]: point } },
     resume: point.resume,
   };
 }
