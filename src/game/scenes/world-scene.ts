@@ -539,12 +539,12 @@ export class WorldScene extends Phaser.Scene {
       for (const tile of path) {
         this.player.x = tile.x + 0.5;
         this.player.y = tile.y + 0.5;
-        this.afterStep(false);
+        this.afterStep(false, true);
       }
       const end = path[path.length - 1] ?? start;
       if (entity) this.player.facing = facingToward(end, entity);
       this.placePlayer();
-      this.afterStep(true);
+      this.afterStep(true, true);
       this.finishTravel({ id: targetId, kind });
       return;
     }
@@ -682,6 +682,9 @@ export class WorldScene extends Phaser.Scene {
     if (this.controlsEnabled) {
       const { dx, dy } = this.opts.input.direction();
       if (dx !== 0 || dy !== 0) {
+        // Taking the controls ends a walk to someone or something.
+        if (this.pathTarget && this.pathTarget.kind !== 'tile')
+          this.opts.onEvent({ type: 'travelCancelled', targetId: this.pathTarget.id });
         this.path = null;
         this.pathTarget = null;
         const n = normalise(dx, dy);
@@ -961,7 +964,7 @@ export class WorldScene extends Phaser.Scene {
         this.path = null;
         this.pathTarget = null;
         if (target) {
-          this.afterStep(false);
+          this.afterStep(false, true);
           this.finishTravel(target);
         }
       }
@@ -1000,14 +1003,14 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** Tile-change bookkeeping: position report, triggers, exits. */
-  private afterStep(force: boolean): void {
+  private afterStep(force: boolean, auto = this.path !== null): void {
     const tx = Math.floor(this.player.x);
     const ty = Math.floor(this.player.y);
     if (!force && tx === this.lastTile.x && ty === this.lastTile.y) return;
     const changed = tx !== this.lastTile.x || ty !== this.lastTile.y;
     this.lastTile = { x: tx, y: ty };
     this.opts.onEvent({ type: 'playerMoved', x: tx, y: ty, facing: this.player.facing });
-    if (changed) this.opts.onEvent({ type: 'tileEntered', x: tx, y: ty });
+    if (changed) this.opts.onEvent({ type: 'tileEntered', x: tx, y: ty, auto });
     const exit = this.exitAt(tx, ty);
     if (exit && exit !== this.insideExit) {
       this.insideExit = exit;

@@ -1,4 +1,5 @@
 import type { ChapterInput } from '@/domain/chapter';
+import { SKY_CLUES } from './clues';
 
 /**
  * Six puzzles, each growing out of the story:
@@ -42,6 +43,8 @@ export const PUZZLES: ChapterInput['puzzles'] = [
       },
     ],
     answer: 'squall',
+    // The signs along the shore; the everyday afternoon wind is the plausible distractor.
+    offered: [...SKY_CLUES],
     requiredEvidence: 2,
     evidence: [
       {

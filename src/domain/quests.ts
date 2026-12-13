@@ -17,6 +17,15 @@ export const QuestObjectiveSchema = z.object({
   optional: z.boolean().default(false),
   /** Hide from the quest log until this is true (for surprises). */
   revealWhen: ConditionSchema.optional(),
+  /**
+   * Where the story sends the player for this objective: entity or exit ids
+   * (`id`, or `scene/id` when two places share one). While the objective is
+   * open the "Go to…" list offers these even if the player has not seen them
+   * yet (in another place, the way out toward them). An empty list says the
+   * objective has no one place to go (look around, or just explore); an open
+   * required objective must name where to go (chapter integrity).
+   */
+  goTo: z.array(z.string().min(1)).optional(),
 });
 /** @public Domain-model type (chapter-authoring API). */
 export type QuestObjective = z.infer<typeof QuestObjectiveSchema>;
@@ -300,4 +309,30 @@ export function currentObjective(state: GameState, quests: readonly Quest[]): st
   if (!main) return null;
   const next = main.objectives.find((o) => !o.done && !o.optional);
   return next?.description ?? main.stageTitle;
+}
+
+/** Split a `goTo` reference: `id`, or `scene/id`. */
+export function parseGoTo(ref: string): { scene: string | null; id: string } {
+  const at = ref.indexOf('/');
+  return at < 0 ? { scene: null, id: ref } : { scene: ref.slice(0, at), id: ref.slice(at + 1) };
+}
+
+/**
+ * Where the story is pointing the player now: the `goTo` references of every
+ * open, revealed objective in the current stage of each active quest (the
+ * ones the quest log lists).
+ */
+export function pointedAt(state: GameState, quests: readonly Quest[]): string[] {
+  const refs: string[] = [];
+  for (const quest of quests) {
+    const progress = state.quests[quest.id];
+    if (progress?.status !== 'active') continue;
+    const stage = quest.stages.find((s) => s.id === progress.stageId);
+    for (const objective of stage?.objectives ?? []) {
+      if (progress.completedObjectives.includes(objective.id)) continue;
+      if (objective.revealWhen !== undefined && !evaluate(objective.revealWhen, state)) continue;
+      refs.push(...(objective.goTo ?? []));
+    }
+  }
+  return refs;
 }

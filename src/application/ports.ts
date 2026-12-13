@@ -116,10 +116,13 @@ export interface WorldSceneModel {
 
 export type WorldEvent =
   | { type: 'exitReached'; exitId: string }
-  | { type: 'tileEntered'; x: number; y: number }
+  /** The player stepped onto a tile; `auto` when walking a route (a "Go to…" or a tap), not steering. */
+  | { type: 'tileEntered'; x: number; y: number; auto?: boolean }
   | { type: 'focusChanged'; entityId: string | null }
   | { type: 'playerMoved'; x: number; y: number; facing: Direction }
   | { type: 'arrived'; targetId: string }
+  /** The player took the controls while walking a route to a person, thing or exit. */
+  | { type: 'travelCancelled'; targetId: string }
   | { type: 'unreachable'; targetId: string }
   | { type: 'sceneReady'; sceneId: string }
   /** The player's foot touched the ground on this tile (for footstep sounds). */

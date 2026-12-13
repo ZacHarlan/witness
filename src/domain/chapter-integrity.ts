@@ -9,6 +9,7 @@ import { shortestDyeings } from './puzzle-dyeing';
 import { floorplanLayouts } from './puzzle-floorplan';
 import { logicGridSolutions, logicRuleRefs } from './puzzle-logic-grid';
 import { exitsFrom, isRoad, walk } from './puzzle-map';
+import { parseGoTo } from './quests';
 import { nettingSolutions } from './puzzle-netting';
 import { isSolidTile, parseLayout, tileAt, type TileGrid } from './world';
 
@@ -21,6 +22,9 @@ export interface IntegrityIssue {
   where: string;
   message: string;
 }
+
+/** A deduction puzzle offers at most this many clues that bear on nothing. */
+export const MAX_DISTRACTORS = 3;
 
 export function validateChapterIntegrity(chapter: Chapter): IntegrityIssue[] {
   const issues: IntegrityIssue[] = [];
@@ -237,6 +241,26 @@ export function validateChapterIntegrity(chapter: Chapter): IntegrityIssue[] {
       s.objectives.forEach((o) => {
         checkCondition(`${where} objective ${o.id}`, o.completeWhen);
         checkCondition(`${where} objective ${o.id}`, o.revealWhen);
+        if (!o.optional && o.goTo === undefined)
+          add(
+            `${where} objective ${o.id}`,
+            'a required objective must say where to go (`goTo`, empty if it is done by walking on)',
+          );
+        for (const ref of o.goTo ?? []) {
+          const { scene: wanted, id } = parseGoTo(ref);
+          const homes = chapter.scenes.filter(
+            (sc) =>
+              (wanted === null || sc.id === wanted) &&
+              (sc.entities.some((e) => e.id === id) || sc.exits.some((x) => x.id === id)),
+          );
+          if (homes.length === 0)
+            add(`${where} objective ${o.id}`, `goTo '${ref}' is not a person, thing or exit`);
+          else if (homes.length > 1)
+            add(
+              `${where} objective ${o.id}`,
+              `goTo '${ref}' is in more than one place (${homes.map((h) => h.id).join(', ')}): write scene/id`,
+            );
+        }
       });
     });
     q.outcomes.forEach((o) => {
@@ -247,6 +271,7 @@ export function validateChapterIntegrity(chapter: Chapter): IntegrityIssue[] {
 
   // Clues & journal
   chapter.clues.forEach((c) => c.recordIds.forEach((r) => checkRecord(`clue ${c.id}`, r)));
+  chapter.clues.forEach((c) => checkCondition(`clue ${c.id}`, c.learned?.when));
   chapter.journal.forEach((j) => {
     j.recordIds.forEach((r) => checkRecord(`journal ${j.id}`, r));
     checkCondition(`journal ${j.id}`, j.unlockWhen);
@@ -416,6 +441,39 @@ export function validateChapterIntegrity(chapter: Chapter): IntegrityIssue[] {
         p.evidence.forEach(
           (e) => !ids.clues.has(e.clueId) && add(where, `unknown clue '${e.clueId}'`),
         );
+        // Only the clues that bear on the question are offered, with a few distractors.
+        p.offered.forEach((c, i) => {
+          if (!ids.clues.has(c)) add(where, `offers unknown clue '${c}'`);
+          if (p.offered.indexOf(c) !== i) add(where, `offers clue '${c}' twice`);
+        });
+        p.evidence.forEach(
+          (e) =>
+            !p.offered.includes(e.clueId) &&
+            add(where, `evidence clue '${e.clueId}' is not offered to the player`),
+        );
+        {
+          const withEvidence = new Set(p.evidence.map((e) => e.clueId));
+          const distractors = p.offered.filter((c) => !withEvidence.has(c));
+          if (distractors.length > MAX_DISTRACTORS)
+            add(
+              where,
+              `offers ${distractors.length} clues that bear on nothing (at most ${MAX_DISTRACTORS} distractors)`,
+            );
+          const backing = p.evidence.filter(
+            (e) =>
+              e.reliable &&
+              e.bearsOn.some(
+                (b) =>
+                  (b.option === p.answer && b.stance === 'supports') ||
+                  (b.option !== p.answer && b.stance === 'against'),
+              ),
+          );
+          if (backing.length < p.requiredEvidence)
+            add(
+              where,
+              `only ${backing.length} reliable clues back the answer; ${p.requiredEvidence} are required`,
+            );
+        }
         break;
       case 'sequence': {
         const cardIds = new Set(p.cards.map((c) => c.id));
@@ -487,6 +545,7 @@ export function validateChapterIntegrity(chapter: Chapter): IntegrityIssue[] {
       else if (!target.spawns[x.to.spawn])
         add(xWhere, `scene '${x.to.scene}' has no spawn '${x.to.spawn}'`);
       checkCondition(xWhere, x.requires);
+      checkCondition(xWhere, x.knownWhen);
       checkEffects(xWhere, x.effects);
       if (x.blockedDialogue && !ids.dialogues.has(x.blockedDialogue))
         add(xWhere, `unknown dialogue '${x.blockedDialogue}'`);
@@ -498,6 +557,8 @@ export function validateChapterIntegrity(chapter: Chapter): IntegrityIssue[] {
       if (t.area && grid && (t.area.x + t.area.w > grid.width || t.area.y + t.area.h > grid.height))
         add(`${where} trigger ${t.id}`, 'area extends outside the map');
       checkCondition(`${where} trigger ${t.id}`, t.when);
+      if (t.greets && !s.entities.some((e) => e.id === t.greets && e.interaction))
+        add(`${where} trigger ${t.id}`, `greets '${t.greets}', who is not here to talk to`);
       checkEffects(`${where} trigger ${t.id}`, t.effects);
     });
     checkEffects(`${where} onEnter`, s.onEnter);

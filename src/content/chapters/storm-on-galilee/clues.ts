@@ -59,7 +59,11 @@ export const CLUES: ChapterInput['clues'] = [
     source: 'Nikanor',
     reliability: 'unreliable',
     reliabilityNote:
-      'Nikanor admitted he hardly ever crosses the lake at night — and he wants his jars across.',
+      'Nikanor hardly ever crosses the lake at night, and he wants his jars across: a confident claim from someone with little reason to know and a reason to hope.',
+    learned: {
+      when: { type: 'flag', flag: 'nikanor-admitted' },
+      text: 'Nikanor admitted he hardly ever crosses the lake at night. He salts fish; he doesn’t catch them.',
+    },
     text: 'Nikanor insists the lake is never rough at night at this time of year.',
   },
   // ── Handling the boat ────────────────────────────────────────────────

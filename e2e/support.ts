@@ -83,6 +83,41 @@ export async function goTo(page: Page, action: string | RegExp): Promise<void> {
   await dialog.getByRole('button', { name: action }).click();
 }
 
+/**
+ * Walk with the arrow keys, as a player exploring would. The “Go to…” list
+ * offers only what has been seen, so a test that wants to find something
+ * unseen has to walk toward it first.
+ */
+async function walkWith(page: Page, key: string, ms: number): Promise<void> {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(ms);
+  await page.keyboard.up(key);
+}
+
+/**
+ * Walk with the arrow keys (each key held for 1.2 s in turn) until the
+ * “Go to…” list offers the thing, as a player looking for it would, then go to it.
+ */
+export async function findAndGoTo(
+  page: Page,
+  action: string | RegExp,
+  keys: string[],
+  maxRounds = 20,
+): Promise<void> {
+  for (let round = 0; round < maxRounds; round++) {
+    await page.getByRole('button', { name: /^Go to…/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Go to…' });
+    const button = dialog.getByRole('button', { name: action });
+    if ((await button.count()) > 0) {
+      await button.click();
+      return;
+    }
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    for (const key of keys) await walkWith(page, key, 1200);
+  }
+  throw new Error(`Never came within sight of ${String(action)}`);
+}
+
 export async function expectScene(page: Page, name: string | RegExp): Promise<void> {
   await expect(page.locator('.hud__scene')).toHaveText(name);
 }

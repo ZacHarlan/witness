@@ -2,6 +2,7 @@ import type { Appearance } from '@/domain/characters';
 import { evaluate } from '@/domain/conditions';
 import { playerMarks } from '@/domain/looks';
 import { musicOf } from '@/domain/music';
+import { sightedNow } from '@/domain/sight';
 import { weatherOf } from '@/domain/weather';
 import type { DomainEvent } from '@/domain/events';
 import { MOVEMENT_SPEEDS, type GameSettings } from '@/domain/settings';
@@ -74,6 +75,14 @@ export class GameController {
   private readonly deferred: RequestEvent[] = [];
   /** A "Go to…" destination chosen while the next place was still loading. */
   private pendingTravel: string | null = null;
+  /**
+   * The "Go to…" walk under way. A conversation, the journal or anything else
+   * that stops the walk halfway does not end it: the walk goes on once the
+   * player is free to move. It ends on arriving, when there is no way there,
+   * or when the player takes the controls.
+   */
+  private routeTarget: string | null = null;
+  private wasAllowed = true;
   private readonly unsubscribers: Array<() => void> = [];
   private entitiesKey = '';
   private playerMarksKey = '';
@@ -172,6 +181,7 @@ export class GameController {
       );
     } finally {
       ui.setTransitioning(false);
+      this.noteSights();
       this.flushDeferred();
       // Story state may already satisfy a state trigger in the new place.
       this.queueStateTriggers();
@@ -185,20 +195,27 @@ export class GameController {
     switch (event.type) {
       case 'playerMoved':
         this.deps.session.updatePlayer(event.x, event.y, event.facing);
+        this.noteSights();
         break;
       case 'focusChanged':
         this.updateFocus(event.entityId);
         break;
       case 'exitReached':
+        this.routeTarget = null;
         this.useExit(event.exitId);
         break;
       case 'tileEntered':
-        this.checkTriggers(event.x, event.y);
+        this.checkTriggers(event.x, event.y, event.auto === true);
         break;
       case 'arrived':
+        this.routeTarget = null;
         this.arrived(event.targetId);
         break;
+      case 'travelCancelled':
+        this.routeTarget = null;
+        break;
       case 'unreachable':
+        this.routeTarget = null;
         this.deps.ui.pushToast('You can’t get there from here yet.', 'info', 'Not yet');
         break;
       case 'footstep':
@@ -208,6 +225,13 @@ export class GameController {
         break;
     }
   };
+
+  /** The player is seeing the place from a new spot: remember what is in sight. */
+  private noteSights(): void {
+    const { session } = this.deps;
+    const scene = findScene(session.chapter, session.state.sceneId);
+    session.noteSighted(sightedNow(scene, session.state));
+  }
 
   private grid: { sceneId: string; grid: TileGrid } | null = null;
 
@@ -253,19 +277,24 @@ export class GameController {
       this.pendingTravel = targetId;
       return;
     }
+    this.routeTarget = targetId;
     this.world?.travelTo(targetId, this.deps.settings().instantTravel);
   }
 
   /** A tap on the world (from the on-screen controls): walk to what's there. */
   pointAt(pageX: number, pageY: number): void {
     if (!this.deps.ui.explorationAllowed) return;
+    this.routeTarget = null;
     this.world?.pointAt(pageX, pageY);
   }
 
   private travelIfPending(): void {
     const target = this.pendingTravel;
     this.pendingTravel = null;
-    if (target && !this.isBusy()) this.world?.travelTo(target, this.deps.settings().instantTravel);
+    if (target && !this.isBusy()) {
+      this.routeTarget = target;
+      this.world?.travelTo(target, this.deps.settings().instantTravel);
+    }
   }
 
   destinations(): Destination[] {
@@ -346,11 +375,17 @@ export class GameController {
     void this.changeScene(exit.to.scene, exit.to.spawn);
   }
 
-  private checkTriggers(x: number, y: number): void {
+  /**
+   * Area triggers on the tile the player just entered. `auto` is a walk the
+   * game is doing (a "Go to…" or a tap), where passing a person on the way
+   * does not start their conversation (`Trigger.greets`).
+   */
+  private checkTriggers(x: number, y: number, auto = false): void {
     const { session } = this.deps;
     const scene = findScene(session.chapter, session.state.sceneId);
     for (const trigger of scene.triggers) {
       if (!trigger.area || !inRect(x, y, trigger.area)) continue;
+      if (auto && trigger.greets) continue;
       if (session.state.flags[trigger.onceFlag]) continue;
       if (!evaluate(trigger.when, session.state)) continue;
       session.dispatch([
@@ -383,6 +418,7 @@ export class GameController {
   }
 
   private async changeScene(sceneId: string, spawnId: string): Promise<void> {
+    this.routeTarget = null;
     this.deps.session.enterScene(sceneId, spawnId);
     await this.loadCurrentScene();
   }
@@ -571,6 +607,7 @@ export class GameController {
       this.weatherKey = weather;
       this.world.setWeather(weather);
     }
+    this.noteSights();
     const entities = visibleEntities(session.chapter, scene, session.state);
     const key = JSON.stringify(entities);
     if (key === this.entitiesKey) return;
@@ -608,7 +645,13 @@ export class GameController {
   }
 
   private syncControls(): void {
-    this.world?.setControlsEnabled(this.deps.ui.explorationAllowed);
+    const allowed = this.deps.ui.explorationAllowed;
+    this.world?.setControlsEnabled(allowed);
+    if (allowed && !this.wasAllowed && this.routeTarget) {
+      // Something stopped the walk halfway; carry on to where the player chose.
+      this.world?.travelTo(this.routeTarget, this.deps.settings().instantTravel);
+    }
+    this.wasAllowed = allowed;
     this.syncConversation();
   }
 

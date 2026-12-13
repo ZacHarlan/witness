@@ -156,12 +156,14 @@ export const JERICHO: ChapterInput['scenes'][number] = {
       visibleWhen: { type: 'not', condition: flag('asher-sent') },
     },
     {
+      // Night without a lamp: the one gate into Rivka's courtyard is the only way to her,
+      // and it can't be found in the dark.
       id: 'night',
       kind: 'feature',
-      label: 'The dark road to Jericho',
-      sprite: 'lamp',
-      x: 14,
-      y: 10,
+      label: 'The courtyard gate, in the dark',
+      sprite: 'none',
+      x: 27,
+      y: 12,
       visibleWhen: {
         type: 'all',
         of: [
@@ -207,7 +209,23 @@ export const JERICHO: ChapterInput['scenes'][number] = {
       x: 27,
       y: 16,
       facing: 'up',
-      interaction: { verb: 'talk', dialogue: 'd-rivka' },
+      // Defensive: the gate is shut in the dark (see 'night'), so no one reaches her without a lamp.
+      interaction: {
+        verb: 'talk',
+        dialogue: 'd-rivka',
+        requires: {
+          type: 'not',
+          condition: {
+            type: 'all',
+            of: [
+              { type: 'counter', counter: 'hour', gte: 18 },
+              { type: 'not', condition: { type: 'hasItem', item: 'lamp' } },
+              { type: 'not', condition: { type: 'flag', flag: 'stayed-night' } },
+            ],
+          },
+        },
+        blockedText: 'It is too dark to find your way to her without a lamp.',
+      },
     },
     {
       id: 'natan',

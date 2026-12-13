@@ -32,7 +32,7 @@ export const CLUES: ChapterInput['clues'] = [
     reliability: 'unreliable',
     reliabilityNote:
       'It had little horns, so it was probably one of Hagit’s goat kids — and it was hours before Yonatan’s lamb went missing.',
-    text: 'Uncle Asa saw “a little white lamb” trot up the lane in the afternoon — but he admits it had little horns (a goat kid?), and it was hours before Yonatan’s lamb went missing.',
+    text: 'Uncle Asa saw “a little white lamb” trot up the lane in the afternoon. It had little horns, he admits, and it was hours before Yonatan’s lamb went missing.',
   },
   // ── Hagit's runaway kid (who saw it, and when) ─────────────────────────
   {

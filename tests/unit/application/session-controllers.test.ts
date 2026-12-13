@@ -248,3 +248,72 @@ describe('GameSession + controllers', () => {
     expect(h.world.emphases.at(-1)).toEqual({ kind: 'item', at: null });
   });
 });
+
+describe('"Go to…" walks (ZT-3)', () => {
+  /** A harness standing on Jericho's ridge just short of Eli, with the story at the ridge. */
+  async function onRidge() {
+    const base = await createHarness();
+    const state = {
+      ...base.state(),
+      sceneId: 'jericho-road',
+      player: { x: 29, y: 4, facing: 'right' as const },
+      flags: { ...base.state().flags, 'chapter:opened': true },
+    };
+    return createHarness({ restore: state });
+  }
+
+  it('does not start a person’s conversation by walking past them, but does by stepping in', async () => {
+    const h = await onRidge();
+    h.controller.handleWorldEvent({ type: 'tileEntered', x: 30, y: 4, auto: true });
+    await flush();
+    expect(h.ui.getState().dialogue).toBeNull();
+    expect(h.state().flags['eli-greeted']).toBeUndefined();
+    h.controller.handleWorldEvent({ type: 'tileEntered', x: 30, y: 4 });
+    await flush();
+    expect(h.ui.getState().dialogue?.dialogueId).toBe('d-eli');
+  });
+
+  it('still fires other triggers on the way (the story is not skipped)', async () => {
+    const h = await onRidge();
+    h.controller.handleWorldEvent({ type: 'tileEntered', x: 38, y: 9, auto: true });
+    await flush();
+    expect(h.state().flags['incident-seen']).toBe(true);
+  });
+
+  it('talks to the person chosen on arriving', async () => {
+    const h = await onRidge();
+    h.ui.openOverlay('goto');
+    h.controller.travelTo('eli');
+    expect(h.world.travels).toEqual(['eli']);
+    h.controller.handleWorldEvent({ type: 'arrived', targetId: 'eli' });
+    await flush();
+    expect(h.ui.getState().dialogue?.dialogueId).toBe('d-eli');
+  });
+
+  it('carries on to the chosen place after something stops the walk halfway', async () => {
+    const h = await onRidge();
+    h.controller.travelTo('eli');
+    expect(h.world.travels).toEqual(['eli']);
+    // The journal opens halfway (the world loses its controls), then closes.
+    h.ui.openOverlay('journal');
+    h.ui.closeOverlay();
+    await flush();
+    expect(h.world.travels).toEqual(['eli', 'eli']);
+    // Arriving ends the walk: closing something afterwards does not set off again.
+    h.controller.handleWorldEvent({ type: 'arrived', targetId: 'eli' });
+    await flush();
+    h.dialogue.end();
+    await flush();
+    expect(h.world.travels).toEqual(['eli', 'eli']);
+  });
+
+  it('does not resume a walk the player took over', async () => {
+    const h = await onRidge();
+    h.controller.travelTo('eli');
+    h.controller.handleWorldEvent({ type: 'travelCancelled', targetId: 'eli' });
+    h.ui.openOverlay('journal');
+    h.ui.closeOverlay();
+    await flush();
+    expect(h.world.travels).toEqual(['eli']);
+  });
+});

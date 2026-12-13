@@ -74,11 +74,13 @@ flowchart LR
 
 ## 5. Controls
 
-Every action has a keyboard, touch and pointer route. The **"Go to…" list** makes every chapter playable without precise movement: it lists every visible person, object and exit in the scene, then walks the player there and uses it. With the *Instant travel* setting on, it moves the player at once. Triggers along the path still fire. A target with no path says "You can't get there from here yet."
+Every action has a keyboard, touch and pointer route. The **"Go to…" list** makes every chapter playable without precise movement: it walks the player to a person, object or exit, then does what they would do there (talk, examine, use). With the *Instant travel* setting on, it moves the player at once. Triggers along the path still fire, except that walking past someone never starts their greeting (`greets` triggers fire only when the player steps in themselves), and a walk a dialogue interrupts resumes afterwards. A target with no path says "You can't get there from here yet." (ZT-3)
+
+**What the list shows (ZT-3).** The list must not spoil the story, so it offers a person, thing or exit only once the player **has seen it** (it was on screen or within sight: about 8 tiles across and 6 down of the player, walls do not hide it; the sightings are saved with the game as `sighted`), or **the story has pointed to it** (it is a `goTo` target of an open objective in the current stage of an active quest, or in another place, the exit toward it), or **content marks it known** (`knownWhen`). The next objective is always reachable from the list. Where an objective is done by walking on, its `goTo` names a plain marker (for example *Where the ridge path drops to the road*). See [chapter-authoring-guide.md](chapter-authoring-guide.md).
 
 | Action | Keyboard (default, remappable) | Touch | Gamepad (standard mapping) | Pointer |
 |---|---|---|---|---|
-| Move | Arrow keys or W A S D | Floating stick: drag anywhere on the world, pace by the tilt | D-pad or left stick | Click or tap a tile to walk there (pathfinding) |
+| Move | Arrow keys or W A S D | Floating stick: drag anywhere on the world, pace by the tilt (the how-to-play text says this; the old on-screen pad is gone) | D-pad or left stick | Click or tap a tile to walk there (pathfinding) |
 | Talk / examine / use | E, Space, Enter | ✋ action button | A (button 0) | Click or tap a person or object, or the on-screen prompt |
 | Pause menu | Esc, P | HUD button | Start (B also goes back / closes) | HUD button |
 | Journal | J | HUD button | Y | HUD button |
@@ -132,7 +134,7 @@ The owner asked for different puzzles in each chapter rather than jar filling ev
 |---|---|---|---|
 | `packing` | `puzzles.ts` | Choose a load within a capacity that satisfies rules | 1: `p-satchel` |
 | `measuring` | `puzzles.ts` | Fill and pour between vessels to reach an exact amount | 1: `p-measure` |
-| `deduction` | `puzzles.ts` | Pick an answer and back it with enough reliable evidence; unreliable evidence spoils it | 1: `p-route`, `p-cloak` · 2: `p-sky` · 3: `p-lamb` · 4: `p-whose`, `p-hiding` |
+| `deduction` | `puzzles.ts` | Pick an answer and back it with enough reliable evidence; unreliable evidence spoils it. Only the clues that bear on the question are offered (`offered`, at most 3 distractors). No "Reliable/Questionable" label is shown before the puzzle is solved (ZT-3), only the source and, in italics, what the player learned | 1: `p-route`, `p-cloak` · 2: `p-sky` · 3: `p-lamb` · 4: `p-whose`, `p-hiding` |
 | `sequence` | `puzzles.ts` | Put events or steps in order, sometimes then draw a careful conclusion | 1: `p-what-happened` · 2: `p-sail`, `p-patch` · 3: `p-register` · 4: `p-sheets` |
 | `trim` | `puzzle-trim.ts` | Load a boat within capacity, placing each load so she sits level | 2: `p-load` |
 | `netting` | `puzzle-netting.ts` | A picture logic grid: tie cells so every row and column matches its runs | 2: `p-corner`, `p-brine` |
@@ -140,6 +142,8 @@ The owner asked for different puzzles in each chapter rather than jar filling ev
 | `floorplan` | `puzzle-floorplan.ts` | Fit shaped pieces onto a floor grid around fixed things, turning them | 3: `p-room` |
 | `map` | `puzzle-map.ts` | Follow written directions on a sketch map | 4: `p-pack` |
 | `dyeing` | `puzzle-dyeing.ts` | Reach a named target shade in a limited number of dips | 4: `p-alum` |
+
+**Deduction puzzles do not mark their own evidence (ZT-3).** Each lists the clues it offers as content data (`offered`); `chapter-integrity.ts` requires every evidence clue to be offered, no duplicates, and at most three offered clues without evidence (distractors). The puzzle screen and the journal show a clue's source ("From: Tobiah") but not its reliability until every deduction puzzle that offers the clue is solved (`reliabilityRevealed`); a clue may carry `learned` text, shown once its condition holds (for example "Tobiah admitted he has only ever driven his cart on the main road"). After solving, the explanation says which evidence was unreliable and why. The checker is unchanged: unreliable evidence still spoils the answer.
 
 The grid types, dyeing and map puzzles are checked for a fair answer when content loads (`chapter-integrity.ts`): exactly one solution, a reachable goal, a target that needs exactly the dips allowed. Each chapter document gives its puzzles' solutions.
 

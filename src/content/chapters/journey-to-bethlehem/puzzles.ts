@@ -1,4 +1,5 @@
 import type { ChapterInput } from '@/domain/chapter';
+import { FOLD_CLUES } from './clues';
 import { ROOM_ITEMS } from './items';
 
 const flag = (name: string) => ({ type: 'flag' as const, flag: name });
@@ -275,6 +276,8 @@ export const PUZZLES: ChapterInput['puzzles'] = [
       },
     ],
     answer: 'gully',
+    // The signs about the fold and what people said of the lamb: all of it bears on the question.
+    offered: [...FOLD_CLUES, 'clue-hagit-water', 'clue-asa-lamb'],
     requiredEvidence: 2,
     evidence: [
       {

@@ -1,4 +1,5 @@
 import type { ChapterInput } from '@/domain/chapter';
+import { BUNDLE_CLUES, HIDING_CLUES } from './clues';
 
 /**
  * Four puzzles, each growing out of the story:
@@ -295,6 +296,8 @@ export const PUZZLES: ChapterInput['puzzles'] = [
       },
     ],
     answer: 'tatia',
+    // What the letter and the people who handled it tell you: all of it bears on the question.
+    offered: [...BUNDLE_CLUES],
     requiredEvidence: 2,
     evidence: [
       {
@@ -393,6 +396,8 @@ export const PUZZLES: ChapterInput['puzzles'] = [
       },
     ],
     answer: 'bank',
+    // What tells you where he went, and the weather he would not set out in.
+    offered: [...HIDING_CLUES, 'clue-rain-coming'],
     requiredEvidence: 2,
     evidence: [
       {

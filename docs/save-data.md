@@ -90,6 +90,7 @@ The `label` is denormalised, so the load menu can describe a save without loadin
 | `clues` | string[] | Discovered clue ids. |
 | `puzzles` | record of `PuzzleProgress` | Puzzle id → progress (below). |
 | `visitedScenes` | string[] | Scenes entered through `enterScene`. A new game starts with an empty list, so the start scene is recorded only if the player comes back to it through an exit. |
+| `sighted` | string[] | `scene/id` of every person, thing and exit the player has seen or been within sight of (ZT-3). It decides what the "Go to…" list offers. Added without a version bump: an older save starts with none, and the list re-fills as the player looks around. |
 | `metCharacters` | string[] | Characters met (`meetCharacter`, applied automatically when their dialogue starts). |
 | `conversations` | string[] | Dialogues that have ended at least once. |
 | `dialogueLog` | array of `DialogueLogEntry`, **max 400** (`MAX_DIALOGUE_LOG`) | Conversation history (nodes shown and choices picked). Older entries are dropped. Also drives `once` choices. |
