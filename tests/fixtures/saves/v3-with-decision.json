@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 3,
+  "id": "profile_fixture:road-to-jericho:replay",
+  "profileId": "profile_fixture",
+  "slot": "replay",
+  "chapterId": "road-to-jericho",
+  "contentVersion": "1.0.0-draft",
+  "savedAt": "2026-12-01T10:00:00.000Z",
+  "label": {
+    "sceneName": "Jericho",
+    "objective": null
+  },
+  "state": {
+    "chapterId": "road-to-jericho",
+    "sceneId": "jericho-road",
+    "player": {
+      "x": 7,
+      "y": 5,
+      "facing": "up"
+    },
+    "flags": {
+      "chapter:opened": true,
+      "talked:d-opening": true
+    },
+    "counters": {
+      "hour": 8
+    },
+    "inventory": {
+      "coins": 5,
+      "water-skin": 2,
+      "bread": 1,
+      "lamp": 1,
+      "cloak": 1
+    },
+    "quests": {},
+    "trust": {},
+    "choices": [],
+    "journal": {
+      "unlocked": ["jp-miriam"],
+      "seen": []
+    },
+    "clues": [],
+    "puzzles": {},
+    "visitedScenes": [],
+    "metCharacters": ["miriam"],
+    "conversations": ["d-opening"],
+    "dialogueLog": [
+      {
+        "dialogueId": "d-opening",
+        "nodeId": "n1",
+        "choiceId": null
+      }
+    ],
+    "reflection": null,
+    "chapterComplete": false,
+    "playTimeMs": 900000,
+    "decisions": {
+      "choice-traveler": {
+        "choiceId": "choice-traveler",
+        "resume": {
+          "kind": "dialogue",
+          "dialogueId": "d-menashe-road",
+          "nodeId": "decide"
+        },
+        "state": {
+          "chapterId": "road-to-jericho",
+          "sceneId": "jericho-road",
+          "player": {
+            "x": 7,
+            "y": 5,
+            "facing": "up"
+          },
+          "flags": {
+            "chapter:opened": true,
+            "talked:d-opening": true
+          },
+          "counters": {
+            "hour": 8
+          },
+          "inventory": {
+            "coins": 5,
+            "water-skin": 2,
+            "bread": 1,
+            "lamp": 1,
+            "cloak": 1
+          },
+          "quests": {},
+          "trust": {},
+          "choices": [],
+          "journal": {
+            "unlocked": ["jp-miriam"],
+            "seen": []
+          },
+          "clues": [],
+          "puzzles": {},
+          "visitedScenes": [],
+          "metCharacters": ["miriam"],
+          "conversations": ["d-opening"],
+          "dialogueLog": [
+            {
+              "dialogueId": "d-opening",
+              "nodeId": "n1",
+              "choiceId": null
+            }
+          ],
+          "reflection": null,
+          "chapterComplete": false,
+          "playTimeMs": 900000
+        }
+      }
+    }
+  }
+}

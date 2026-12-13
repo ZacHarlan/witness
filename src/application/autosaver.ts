@@ -7,7 +7,7 @@ import type { SaveService } from './save-service';
 
 /**
  * Autosave: listens for SaveRequested (scene changes, quest progress, solved
- * puzzles, chapter completion) and writes the 'auto' slot, debounced so a
+ * puzzles, chapter completion) and writes its slot ('auto'), debounced so a
  * burst of events produces one write. `flush()` is called on pagehide.
  */
 export class Autosaver {
@@ -23,14 +23,16 @@ export class Autosaver {
     bus: TypedEventBus<DomainEvent>,
     private readonly onResult: (ok: boolean) => void = () => {},
     delayMs = 600,
+    /** Where it writes: 'replay' for a replayed run, so the finished run's autosave stays. */
+    private readonly slot: SaveSlot = 'auto',
   ) {
     this.debounced = debounce(() => {
-      void this.write('auto');
+      void this.write(this.slot);
     }, delayMs);
     this.unsubscribe = bus.on('SaveRequested', (event) => {
       if (event.reason === 'chapter-complete') {
         this.debounced.cancel();
-        void this.write('auto');
+        void this.write(this.slot);
       } else if (event.reason !== 'manual') {
         this.debounced();
       }
@@ -46,6 +48,11 @@ export class Autosaver {
     if (ok) this.lastSavedAt = Date.now();
     this.onResult(ok);
     return ok;
+  }
+
+  /** Resolves once every write begun so far has finished. */
+  async settled(): Promise<void> {
+    await this.writing;
   }
 
   flush(): void {

@@ -3,6 +3,8 @@ import { ChapterLoadError } from '@/content';
 import type { GameSettings } from '@/domain/settings';
 import type { Chapter } from '@/domain/chapter';
 import type { PlayerProfile } from '@/domain/profile';
+import { replayFrom } from '@/domain/decisions';
+import { CURRENT_SAVE_VERSION } from '@/domain/save';
 import { shouldPlayTeaser } from '@/domain/teaser';
 import { useStore } from '@/features/common/hooks';
 import { Captions } from '@/features/hud/Hud';
@@ -128,11 +130,19 @@ export function App({ services }: { services: AppServices }) {
     profile: PlayerProfile,
     chapter: Chapter,
     restored: ConstructorParameters<typeof GameRuntime>[3],
+    resume: ConstructorParameters<typeof GameRuntime>[5] = null,
   ) => {
     const current = await services.profiles.touch(profile);
-    const runtime = new GameRuntime(services, chapter, current, restored, (id) => {
-      void services.profiles.markChapterComplete(current, id);
-    });
+    const runtime = new GameRuntime(
+      services,
+      chapter,
+      current,
+      restored,
+      (id) => {
+        void services.profiles.markChapterComplete(current, id);
+      },
+      resume,
+    );
     setScreen({ name: 'game', runtime });
   };
 
@@ -206,6 +216,39 @@ export function App({ services }: { services: AppServices }) {
     setScreen({ name: 'chapters', profile });
   };
 
+  /** Leave the finished chapter; its last autosave is written before anything else starts. */
+  const leaveRun = async (runtime: GameRuntime): Promise<PlayerProfile> => {
+    runtime.dispose();
+    await runtime.autosaver.settled();
+    const profiles = await services.profiles.list();
+    return profiles.find((p) => p.id === runtime.profile.id) ?? runtime.profile;
+  };
+
+  // From the summary: the chapter after this one, by the chapter list's New game path.
+  const nextChapter = async (runtime: GameRuntime, chapterId: string) => {
+    const profile = await leaveRun(runtime);
+    await startChapter(profile, chapterId, null);
+  };
+
+  // From the summary: play the chapter again from the moment a choice was put to the
+  // player. The new run is saved in its own slot, so the finished run's autosave and
+  // manual saves are never written to.
+  const tryAgain = async (runtime: GameRuntime, choiceId: string) => {
+    const replay = replayFrom(runtime.session.state, choiceId);
+    if (!replay) return;
+    setScreen({ name: 'loading' });
+    try {
+      const profile = await leaveRun(runtime);
+      const { chapter } = runtime;
+      const saved = await services.saves.save(profile.id, 'replay', chapter, replay.state);
+      if (!saved) services.logger.warn('The replay could not be saved before it began');
+      const save = services.saves.build(profile.id, 'replay', chapter, replay.state);
+      await launch(profile, chapter, { save, fromVersion: CURRENT_SAVE_VERSION }, replay.resume);
+    } catch (error) {
+      failed(error);
+    }
+  };
+
   return (
     <ErrorBoundary logger={services.logger} onReset={() => setScreen({ name: 'title' })}>
       {screen.name === 'title' && (
@@ -267,6 +310,8 @@ export function App({ services }: { services: AppServices }) {
           attachKeyboard={keyboard}
           onOpenSettings={() => setSettingsOpen(true)}
           onQuit={() => void quitGame()}
+          onNextChapter={(id) => void nextChapter(screen.runtime, id)}
+          onTryAgain={(id) => void tryAgain(screen.runtime, id)}
         />
       )}
       {inMenus && <Captions fixed />}

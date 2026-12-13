@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "id": "profile_fixture:road-to-jericho:auto",
+  "profileId": "profile_fixture",
+  "slot": "auto",
+  "chapterId": "road-to-jericho",
+  "contentVersion": "1.0.0-draft",
+  "savedAt": "2026-12-01T10:00:00.000Z",
+  "label": {
+    "sceneName": "Jericho",
+    "objective": null
+  },
+  "state": {
+    "chapterId": "road-to-jericho",
+    "sceneId": "miriam-house",
+    "player": {
+      "x": 7,
+      "y": 5,
+      "facing": "up"
+    },
+    "flags": {
+      "chapter:opened": true,
+      "talked:d-opening": true,
+      "remedy-on-time": true
+    },
+    "counters": {
+      "hour": 8
+    },
+    "inventory": {
+      "coins": 5,
+      "water-skin": 2,
+      "bread": 1,
+      "lamp": 1,
+      "cloak": 1
+    },
+    "quests": {},
+    "trust": {},
+    "choices": [
+      {
+        "choiceId": "choice-packing",
+        "optionId": "provisions",
+        "sceneId": "miriam-house",
+        "atMs": 0
+      },
+      {
+        "choiceId": "choice-traveler",
+        "optionId": "hurry-on",
+        "sceneId": "miriam-house",
+        "atMs": 0
+      }
+    ],
+    "journal": {
+      "unlocked": ["jp-miriam", "jt-courage"],
+      "seen": []
+    },
+    "clues": [],
+    "puzzles": {},
+    "visitedScenes": [],
+    "metCharacters": ["miriam"],
+    "conversations": ["d-opening"],
+    "dialogueLog": [
+      {
+        "dialogueId": "d-opening",
+        "nodeId": "n1",
+        "choiceId": null
+      }
+    ],
+    "reflection": {
+      "text": "Stopping was hard because I was scared.",
+      "savedAtMs": 1000
+    },
+    "chapterComplete": true,
+    "playTimeMs": 1500000
+  }
+}

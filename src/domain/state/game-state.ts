@@ -54,7 +54,11 @@ export type FlagValue = z.infer<typeof FlagValueSchema>;
 export const MAX_DIALOGUE_LOG = 400;
 export const MAX_REFLECTION_LENGTH = 2000;
 
-export const GameStateSchema = z.object({
+/**
+ * Everything about a chapter run except the decision snapshots: the state a
+ * snapshot holds (a snapshot never holds snapshots, so they cannot nest).
+ */
+const GameStateBaseSchema = z.object({
   chapterId: z.string().min(1),
   sceneId: z.string().min(1),
   player: z.object({
@@ -84,6 +88,35 @@ export const GameStateSchema = z.object({
     .nullable(),
   chapterComplete: z.boolean(),
   playTimeMs: z.number().nonnegative(),
+});
+/** The story state at one moment, with no decision snapshots inside it. */
+export type GameStateSnapshot = z.infer<typeof GameStateBaseSchema>;
+
+/** Where a decision was put to the player, so replay can put it to them again. */
+export const DecisionResumeSchema = z.discriminatedUnion('kind', [
+  /** A node whose options put the choice: replay shows that node again. */
+  z.object({ kind: z.literal('dialogue'), dialogueId: z.string(), nodeId: z.string() }),
+  /** A conversation whose own lines record the choice: replay begins it again. */
+  z.object({ kind: z.literal('conversation'), dialogueId: z.string() }),
+  z.object({ kind: z.literal('puzzle'), puzzleId: z.string() }),
+]);
+export type DecisionResume = z.infer<typeof DecisionResumeSchema>;
+
+/**
+ * The game as it stood when a choice was put to the player, kept so that moment
+ * can be played again. Taken before the choice is made; the newest one wins.
+ */
+export const DecisionPointSchema = z.object({
+  choiceId: z.string().min(1),
+  resume: DecisionResumeSchema,
+  state: GameStateBaseSchema,
+});
+/** @public Domain-model type (the persisted snapshot shape). */
+export type DecisionPoint = z.infer<typeof DecisionPointSchema>;
+
+export const GameStateSchema = GameStateBaseSchema.extend({
+  /** One snapshot per choice put to the player, by choice id (see docs/save-data.md). */
+  decisions: z.record(z.string(), DecisionPointSchema),
 });
 export type GameState = z.infer<typeof GameStateSchema>;
 
@@ -117,6 +150,7 @@ export function createInitialState(seed: InitialStateSeed): GameState {
     reflection: null,
     chapterComplete: false,
     playTimeMs: 0,
+    decisions: {},
   };
 }
 

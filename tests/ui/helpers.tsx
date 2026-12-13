@@ -3,6 +3,7 @@ import axe from 'axe-core';
 import type { ReactElement } from 'react';
 import { expect } from 'vitest';
 import { createAppServices, type AppServices } from '@/app/services';
+import type { Chapter } from '@/domain/chapter';
 import type { PlayerProfile } from '@/domain/profile';
 import { ServicesProvider } from '@/features/common/services';
 import type { GameRuntimeLike } from '@/features/game/types';
@@ -45,8 +46,10 @@ export const TEST_PROFILE: PlayerProfile = {
   seenTeasers: [],
 };
 
-export async function makeRuntime(): Promise<{ runtime: GameRuntimeLike; harness: Harness }> {
-  const harness = await createHarness();
+export async function makeRuntime(
+  chapter?: Chapter,
+): Promise<{ runtime: GameRuntimeLike; harness: Harness }> {
+  const harness = await createHarness(chapter ? { chapter } : {});
   const runtime: GameRuntimeLike = {
     chapter: harness.chapter,
     profile: TEST_PROFILE,

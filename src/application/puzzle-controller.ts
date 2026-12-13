@@ -64,6 +64,8 @@ export class PuzzleController {
     }
     if (this.isSolved(puzzleId)) return;
     this.session.updatePuzzle(puzzleId, (p) => p);
+    if ('choiceId' in puzzle)
+      this.session.captureDecision(puzzle.choiceId, { kind: 'puzzle', puzzleId });
     this.ui.setPuzzle(puzzleId);
     this.session.publish([{ type: 'PuzzleStarted', puzzleId }]);
   }

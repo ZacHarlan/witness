@@ -2371,3 +2371,50 @@ body {
 .credits li {
   margin: 0.3rem 0;
 }
+
+/* ── Chapter ending: what opens first, and what waits to be opened ───────── */
+.disclosure {
+  margin: 0.6rem 0;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+}
+.disclosure__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.8rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+}
+.disclosure__title {
+  display: inline;
+  margin: 0;
+  font-size: 1.05rem;
+}
+.summary .disclosure__title::after {
+  content: none;
+}
+.disclosure__hint {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  color: var(--color-text-muted, inherit);
+}
+.disclosure__body {
+  padding: 0 0.9rem 0.8rem;
+}
+.choices-list__others-label {
+  display: block;
+  margin-top: 0.4rem;
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+}
+.choices-list__others {
+  margin: 0.1rem 0 0.5rem;
+  padding-left: 1.2rem;
+  font-size: 0.95rem;
+}
+.choices-list dd .button {
+  margin-top: 0.2rem;
+}

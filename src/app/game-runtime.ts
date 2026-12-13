@@ -9,6 +9,7 @@ import { PLAYER_APPEARANCES } from '@/domain/characters';
 import type { DomainEvent } from '@/domain/events';
 import type { PlayerProfile } from '@/domain/profile';
 import type { SaveGame, SaveSlot } from '@/domain/save';
+import type { DecisionResume } from '@/domain/state/game-state';
 import { prefersReducedMotionSetting } from '@/features/game/motion';
 import { TypedEventBus } from '@/shared/event-bus';
 import type { mountWorld as mountWorldFn } from '@/game/phaser/mount-world';
@@ -44,6 +45,8 @@ export class GameRuntime {
     /** A loaded save and the schema version it was stored in (before migration). */
     restored: { save: SaveGame; fromVersion: number } | null,
     onChapterComplete: (chapterId: string) => void,
+    /** A replay from a choice: the moment to put to the player again once the world is up. */
+    resume: DecisionResume | null = null,
   ) {
     const save = restored?.save ?? null;
     const { logger, clock, settings, audio, analytics } = services;
@@ -76,14 +79,25 @@ export class GameRuntime {
       logger,
       onChapterComplete,
     });
-    this.autosaver = new Autosaver(this.session, services.saves, profile.id, this.bus, (ok) => {
-      if (!ok)
-        this.ui.pushToast(
-          'Your progress could not be saved on this device.',
-          'warning',
-          'Save failed',
-        );
-    });
+    // A replayed run keeps to its own slot, so it never overwrites the run it came from.
+    const slot: SaveSlot = save?.slot === 'replay' ? 'replay' : 'auto';
+    this.autosaver = new Autosaver(
+      this.session,
+      services.saves,
+      profile.id,
+      this.bus,
+      (ok) => {
+        if (!ok)
+          this.ui.pushToast(
+            'Your progress could not be saved on this device.',
+            'warning',
+            'Save failed',
+          );
+      },
+      undefined,
+      slot,
+    );
+    if (resume) this.controller.resumeDecision(resume);
     if (restored) {
       this.controller.noteRestored(
         restored.save.id,

@@ -13,6 +13,7 @@ const SLOT_LABELS: Record<string, string> = {
   'manual-1': 'Save slot 1',
   'manual-2': 'Save slot 2',
   'manual-3': 'Save slot 3',
+  replay: 'Replay from a choice',
 };
 
 export function formatPlayTime(ms: number): string {

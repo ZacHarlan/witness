@@ -39,11 +39,17 @@ export function GameScreen({
   attachKeyboard,
   onOpenSettings,
   onQuit,
+  onNextChapter,
+  onTryAgain,
 }: {
   runtime: GameRuntimeLike;
   attachKeyboard: KeyboardAttacher;
   onOpenSettings: () => void;
   onQuit: () => void;
+  /** From the chapter summary: start the chapter after this one. */
+  onNextChapter?: (chapterId: string) => void;
+  /** From the chapter summary: replay the chapter from the moment a choice was put. */
+  onTryAgain?: (choiceId: string) => void;
 }) {
   const { input } = useServices();
   const ui = useStore(runtime.ui);
@@ -124,7 +130,14 @@ export function GameScreen({
       )}
       {ui.panel === 'scripture-connection' && <ScriptureConnection runtime={runtime} />}
       {ui.panel === 'reflection' && <ReflectionPanel runtime={runtime} />}
-      {ui.panel === 'summary' && <ChapterSummary runtime={runtime} onReturnToTitle={onQuit} />}
+      {ui.panel === 'summary' && (
+        <ChapterSummary
+          runtime={runtime}
+          onReturnToTitle={onQuit}
+          onNextChapter={onNextChapter}
+          onTryAgain={onTryAgain}
+        />
+      )}
       {ui.fatalError && (
         <Modal title="Something went wrong">
           <p>{ui.fatalError}</p>

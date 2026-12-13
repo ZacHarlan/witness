@@ -5,7 +5,10 @@ import { GameRuntime, type WorldLoader } from '@/app/game-runtime';
 import type { WorldPort } from '@/application/ports';
 import { GameViewport } from '@/features/game/GameViewport';
 import type { GameRuntimeLike } from '@/features/game/types';
-import { FakeWorld, flush, loadJericho } from '../support/harness';
+import { saveId } from '@/application/save-service';
+import { replayFrom, snapshotOf } from '@/domain/decisions';
+import { CURRENT_SAVE_VERSION } from '@/domain/save';
+import { createHarness, FakeWorld, flush, loadJericho } from '../support/harness';
 import { makeServices, makeRuntime, TEST_PROFILE } from './helpers';
 
 /**
@@ -73,6 +76,66 @@ describe('GameRuntime world mounting', () => {
     await mounting;
     expect(destroyed).toHaveBeenCalledTimes(1);
     runtime.dispose();
+  });
+});
+
+describe('GameRuntime replay from a choice', () => {
+  it('puts the choice to the player again once the world is up, and saves only to the replay slot', async () => {
+    const services = await makeServices();
+    const chapter = loadJericho();
+    // The finished run, saved in the autosave slot.
+    const finished = await createHarness();
+    finished.dialogue.end();
+    finished.session.dispatch([
+      { type: 'setFlag', flag: 'chapter:opened', value: true },
+      { type: 'completeChapter' },
+    ]);
+    await services.saves.save(TEST_PROFILE.id, 'auto', chapter, finished.state());
+    const before = JSON.stringify(
+      await services.saves.load(saveId(TEST_PROFILE.id, chapter.id, 'auto')),
+    );
+
+    // A snapshot taken as the opening conversation began, replayed.
+    const first = await createHarness();
+    const state = first.state();
+    const withPoint = {
+      ...state,
+      decisions: {
+        'choice-x': {
+          choiceId: 'choice-x',
+          resume: { kind: 'conversation' as const, dialogueId: 'd-opening' },
+          state: snapshotOf({ ...state, flags: {} }),
+        },
+      },
+    };
+    const run = replayFrom(withPoint, 'choice-x');
+    if (!run) throw new Error('expected a replay');
+    const save = services.saves.build(TEST_PROFILE.id, 'replay', chapter, run.state);
+    const runtime = new GameRuntime(
+      services,
+      chapter,
+      TEST_PROFILE,
+      { save, fromVersion: CURRENT_SAVE_VERSION },
+      () => undefined,
+      run.resume,
+    );
+    const { loader, worlds, finishLoading } = fakeLoader();
+    const mounting = runtime.mountWorld(document.createElement('div'), loader);
+    finishLoading();
+    await mounting;
+    await flush();
+    expect(worlds).toHaveLength(1);
+    expect(runtime.ui.getState().dialogue?.dialogueId).toBe('d-opening');
+
+    runtime.session.dispatch([{ type: 'setFlag', flag: 'x', value: true }]);
+    await runtime.autosaver.write('replay');
+    const slots = (await services.saves.list(TEST_PROFILE.id)).saves.map((s) => s.slot);
+    expect(slots.sort()).toEqual(['auto', 'replay']);
+    runtime.dispose();
+    await runtime.autosaver.settled();
+    expect(
+      JSON.stringify(await services.saves.load(saveId(TEST_PROFILE.id, chapter.id, 'auto'))),
+    ).toBe(before);
   });
 });
 

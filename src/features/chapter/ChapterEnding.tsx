@@ -1,10 +1,11 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { buildChapterSummary } from '@/domain/chapter-summary';
 import { evaluate } from '@/domain/conditions';
 import type { ContentRecord } from '@/domain/content-records';
 import { MAX_REFLECTION_LENGTH } from '@/domain/state/game-state';
 import { formatPlayTime } from '../menu/ChapterSelect';
 import { ContentBlock } from '../common/ContentBlock';
+import { Disclosure } from '../common/Disclosure';
 import { useStore } from '../common/hooks';
 import { Modal } from '../common/Modal';
 import type { GameRuntimeLike } from '../game/types';
@@ -26,21 +27,29 @@ export function ScriptureConnection({ runtime }: { runtime: GameRuntimeLike }) {
       .filter((r): r is ContentRecord => r !== undefined);
   const comparisons = connection.comparisons.filter((c) => evaluate(c.when, state));
 
+  // The passage opens first: the Scripture text itself, then what the player did.
+  // Everything else (the paraphrase, the question behind it, the world of the
+  // story, how Christians have read it) stays in the page, closed, until asked for.
+  const [passage, ...more] = connection.sections;
+  const passageRecords = passage ? records(passage.recordIds) : [];
+  const text = passageRecords.filter((r) => r.kind === 'scripture');
+  const shown = text.length > 0 ? text : passageRecords;
+  const rest = passageRecords.filter((r) => !shown.includes(r));
+
   return (
     <Modal title={connection.title} className="modal--full scripture-connection">
       <p className="lead">{connection.intro}</p>
-      {connection.sections.map((section) => (
+      {passage && (
         <section
-          key={section.heading}
-          className="connection-section"
-          aria-labelledby={`sec-${section.heading}`}
+          className="connection-section connection-section--passage"
+          aria-labelledby="sec-passage"
         >
-          <h3 id={`sec-${section.heading}`}>{section.heading}</h3>
-          {records(section.recordIds).map((r) => (
+          <h3 id="sec-passage">{passage.heading}</h3>
+          {shown.map((r) => (
             <ContentBlock key={r.id} record={r} sources={chapter.sources} headingLevel={4} />
           ))}
         </section>
-      ))}
+      )}
       <section
         className="connection-section connection-section--journey"
         aria-labelledby="sec-journey"
@@ -55,6 +64,21 @@ export function ScriptureConnection({ runtime }: { runtime: GameRuntimeLike }) {
           ))}
         </ul>
       </section>
+      <p className="meta-note">More about the story, to open when you want it:</p>
+      {rest.length > 0 && (
+        <Disclosure title={`${passage?.heading ?? 'The passage'}, in our own words`}>
+          {rest.map((r) => (
+            <ContentBlock key={r.id} record={r} sources={chapter.sources} headingLevel={4} />
+          ))}
+        </Disclosure>
+      )}
+      {more.map((section) => (
+        <Disclosure key={section.heading} title={section.heading}>
+          {records(section.recordIds).map((r) => (
+            <ContentBlock key={r.id} record={r} sources={chapter.sources} headingLevel={4} />
+          ))}
+        </Disclosure>
+      ))}
       <button
         type="button"
         className="button button--primary button--large"
@@ -111,18 +135,54 @@ export function ReflectionPanel({ runtime }: { runtime: GameRuntimeLike }) {
   );
 }
 
+/** The chapter after this one that can be played, if the registry has one. */
+function nextChapterAfter(
+  list: readonly { id: string; number: number; title: string; available: boolean }[],
+  currentId: string,
+): { id: string; number: number; title: string } | null {
+  const current = list.find((c) => c.id === currentId);
+  if (!current) return null;
+  const later = list.filter((c) => c.available && c.number > current.number);
+  return later.sort((x, y) => x.number - y.number)[0] ?? null;
+}
+
+/**
+ * The summary leads with what the player did: the journey, the choices (with
+ * the other options there were, and a way to play a moment again) and what
+ * followed. The rest stays in the page, closed. Nothing here grades anyone.
+ */
 export function ChapterSummary({
   runtime,
   onReturnToTitle,
+  onNextChapter,
+  onTryAgain,
 }: {
   runtime: GameRuntimeLike;
   onReturnToTitle: () => void;
+  /** Start the chapter after this one for the same player (the chapter list's New game). */
+  onNextChapter?: (chapterId: string) => void;
+  /** Replay the chapter from the moment a choice was put to the player. */
+  onTryAgain?: (choiceId: string) => void;
 }) {
   const state = useStore(runtime.session.store);
   const summary = buildChapterSummary(runtime.chapter, state);
-  const art = useServices()
-    .chapters.list()
-    .find((c) => c.id === runtime.chapter.id)?.keyArt;
+  const { chapters, saves } = useServices();
+  const art = chapters.list().find((c) => c.id === runtime.chapter.id)?.keyArt;
+  const next = nextChapterAfter(chapters.list(), runtime.chapter.id);
+  const [confirmNext, setConfirmNext] = useState(false);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirmNext) confirmRef.current?.focus();
+  }, [confirmNext]);
+
+  // Same path as New game on the chapter list: asks first when that chapter has saves.
+  const startNext = async (): Promise<void> => {
+    if (!next || !onNextChapter) return;
+    const { saves: existing } = await saves.list(runtime.profile.id);
+    if (existing.some((s) => s.chapterId === next.id)) setConfirmNext(true);
+    else onNextChapter(next.id);
+  };
+
   return (
     <Modal title={`Chapter complete: ${summary.chapterTitle}`} className="modal--full summary">
       {art && (
@@ -140,12 +200,42 @@ export function ChapterSummary({
       {summary.choices.length > 0 && (
         <section aria-labelledby="sum-choices">
           <h3 id="sum-choices">Your choices</h3>
+          {onTryAgain && summary.choices.some((c) => c.canTryAgain) && (
+            <p className="meta-note">
+              Any moment can be played again, from that choice. Your finished game stays saved as it
+              is.
+            </p>
+          )}
           <dl className="choices-list">
             {summary.choices.map((c) => (
-              <div key={c.prompt}>
+              <div key={c.id}>
                 <dt>{c.prompt}</dt>
                 <dd>
                   <strong>{c.chosen}.</strong> {c.consequence}
+                  {c.others.length > 0 && (
+                    <>
+                      <span className="choices-list__others-label">
+                        {c.others.length === 1
+                          ? 'The other option there was:'
+                          : 'The other options there were:'}
+                      </span>
+                      <ul className="choices-list__others">
+                        {c.others.map((o) => (
+                          <li key={o}>{o}</li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  {onTryAgain && c.canTryAgain && (
+                    <button
+                      type="button"
+                      className="button button--small"
+                      aria-label={`Try this moment again: ${c.prompt}`}
+                      onClick={() => onTryAgain(c.id)}
+                    >
+                      Try this moment again
+                    </button>
+                  )}
                 </dd>
               </div>
             ))}
@@ -161,8 +251,7 @@ export function ChapterSummary({
         </ul>
       </section>
       {summary.relationships.length > 0 && (
-        <section aria-labelledby="sum-people">
-          <h3 id="sum-people">People you met</h3>
+        <Disclosure title="People you met">
           <ul className="people-list">
             {summary.relationships.map((r) => (
               <li key={r.name}>
@@ -170,11 +259,10 @@ export function ChapterSummary({
               </li>
             ))}
           </ul>
-        </section>
+        </Disclosure>
       )}
       {summary.sideQuests.length > 0 && (
-        <section aria-labelledby="sum-side">
-          <h3 id="sum-side">Side quests</h3>
+        <Disclosure title="Side quests">
           <ul>
             {summary.sideQuests.map((q) => (
               <li key={q.name}>
@@ -182,17 +270,15 @@ export function ChapterSummary({
               </li>
             ))}
           </ul>
-        </section>
+        </Disclosure>
       )}
-      <section aria-labelledby="sum-found">
-        <h3 id="sum-found">Discoveries</h3>
+      <Disclosure title="Discoveries">
         <p>
           {summary.discoveries.clues} clues found · {summary.discoveries.journalEntries} of{' '}
           {summary.discoveries.totalJournalEntries} journal entries
         </p>
-      </section>
-      <section aria-labelledby="sum-themes">
-        <h3 id="sum-themes">Themes</h3>
+      </Disclosure>
+      <Disclosure title="Themes">
         <ul>
           {summary.themes.map((t) => (
             <li key={t.name}>
@@ -200,23 +286,52 @@ export function ChapterSummary({
             </li>
           ))}
         </ul>
-      </section>
-      <section aria-labelledby="sum-scripture" className="summary__scripture">
-        <h3 id="sum-scripture">Scripture references</h3>
+      </Disclosure>
+      <Disclosure title="Scripture references" className="summary__scripture">
         {summary.scripture.map((r) => (
           <ContentBlock key={r.id} record={r} sources={runtime.chapter.sources} headingLevel={4} />
         ))}
-      </section>
-      <section aria-labelledby="sum-history">
-        <h3 id="sum-history">Historical context</h3>
+      </Disclosure>
+      <Disclosure title="Historical context">
         {summary.history.map((r) => (
           <details key={r.id} className="summary__history">
             <summary>{r.title}</summary>
             <ContentBlock record={r} sources={runtime.chapter.sources} headingLevel={4} />
           </details>
         ))}
-      </section>
+      </Disclosure>
+      {confirmNext && next && onNextChapter && (
+        <div className="notice" role="group" aria-label={`Start Chapter ${next.number} again?`}>
+          <p>
+            Chapter {next.number} already has a saved game. Starting it again replaces its autosave
+            when it saves; its manual save slots are kept.
+          </p>
+          <div className="button-row">
+            <button
+              ref={confirmRef}
+              type="button"
+              className="button button--primary"
+              onClick={() => onNextChapter(next.id)}
+            >
+              Start Chapter {next.number} again
+            </button>
+            <button type="button" className="button" onClick={() => setConfirmNext(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       <div className="button-row">
+        {next && onNextChapter && (
+          <button
+            type="button"
+            className="button button--primary"
+            aria-describedby="sum-next-detail"
+            onClick={() => void startNext()}
+          >
+            Next chapter
+          </button>
+        )}
         <button
           type="button"
           className="button"
@@ -224,10 +339,19 @@ export function ChapterSummary({
         >
           Keep exploring
         </button>
-        <button type="button" className="button button--primary" onClick={onReturnToTitle}>
+        <button
+          type="button"
+          className={`button ${next && onNextChapter ? '' : 'button--primary'}`}
+          onClick={onReturnToTitle}
+        >
           Return to title
         </button>
       </div>
+      {next && onNextChapter && (
+        <p id="sum-next-detail" className="meta-note">
+          Next: Chapter {next.number}, {next.title}
+        </p>
+      )}
     </Modal>
   );
 }

@@ -1,4 +1,5 @@
 import type { Chapter } from '@/domain/chapter';
+import { captureDecision } from '@/domain/decisions';
 import type { Effect } from '@/domain/effects';
 import type { DomainEvent } from '@/domain/events';
 import { markJournalSeen } from '@/domain/journal';
@@ -8,6 +9,7 @@ import {
   createInitialState,
   MAX_DIALOGUE_LOG,
   MAX_REFLECTION_LENGTH,
+  type DecisionResume,
   type DialogueLogEntry,
   type Direction,
   type GameState,
@@ -128,6 +130,11 @@ export class GameSession {
       ...s,
       dialogueLog: [...s.dialogueLog, entry].slice(-MAX_DIALOGUE_LOG),
     }));
+  }
+
+  /** Keep the game as it stands as the moment `choiceId` is put to the player. */
+  captureDecision(choiceId: string, resume: DecisionResume): void {
+    this.store.setState((s) => captureDecision(s, choiceId, resume));
   }
 
   markConversationDone(dialogueId: string): void {
