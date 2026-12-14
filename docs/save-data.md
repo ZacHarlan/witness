@@ -130,7 +130,7 @@ The `label` is denormalised, so the load menu can describe a save without loadin
 | The page is hidden or closed | `GameScreen` calls `autosaver.flush()` on `pagehide` and `visibilitychange` | `auto` | a pending debounced write runs now |
 | Leaving the chapter | `GameRuntime.dispose()` → `Autosaver.dispose()` flushes | `auto` | a pending debounced write runs now |
 | Pause → "Save to slot N" | `GameRuntime.saveTo('manual-N')` | `manual-N` | immediately, with a toast |
-| Pause → "Save and quit to title" | flush, then `saveTo('auto')` | `auto` | immediately |
+| Pause → "Save and quit to title" | flush, then `saveTo(runtime.slot)` | `auto`, or `replay` for a run started by "Try this moment again" | immediately |
 
 All writes go through `Autosaver.write(slot)`, which chains each write after the previous one, so writes never overlap, and then calls `SaveService.save()`. `SaveService.build()` fills the envelope from the current chapter and state. The `SaveRequested` reason `manual` exists in the event type, but the autosaver ignores it, and nothing in `src/` publishes it.
 
