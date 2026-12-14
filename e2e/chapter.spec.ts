@@ -19,7 +19,12 @@ import {
  * From the moment the inn's decision is put to the player (Salome's greeting) to the end of the
  * chapter, as far as the Scripture Connection, the reflection and the summary opening.
  */
-async function playFromTheInnToTheSummary(page: Page, music: Locator): Promise<void> {
+async function playFromTheInnToTheSummary(
+  page: Page,
+  music: Locator,
+  /** The screen size the summary opens at (the rest is played at the default size). */
+  summaryViewport?: { width: number; height: number },
+): Promise<void> {
   await choose(page, /A man was robbed below the bend/);
   await endDialogue(page);
 
@@ -82,6 +87,7 @@ async function playFromTheInnToTheSummary(page: Page, music: Locator): Promise<v
   await reflect
     .getByLabel('Your reflection (optional)')
     .fill('Stopping was hard because I was scared.');
+  if (summaryViewport) await page.setViewportSize(summaryViewport);
   await reflect.getByRole('button', { name: 'Save and continue' }).click();
 
   // 14–15
@@ -252,6 +258,7 @@ test('play The Road to Jericho from a new profile to the chapter summary', async
   await playFromTheInnToTheSummary(page, music);
   const summary = page.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
   await expect(summary).toBeVisible();
+  await expectSummaryOpensOnYourJourney(page, summary); // 1280×720
   await snap(page, '12-summary');
   await expect(summary).toContainText('Salome’s son Asher brought Menashe to the inn');
   await expect(summary).toContainText('Menashe’s own cloak, thrown away by the robbers');
@@ -280,9 +287,12 @@ test('play The Road to Jericho from a new profile to the chapter summary', async
   await expect(page.locator('.viewport canvas')).toBeVisible({ timeout: 30_000 });
   await expectScene(page, 'Jericho, the city of palm trees');
   await snap(page, '12c-replay-from-the-inn');
-  await playFromTheInnToTheSummary(page, music);
+  const desktop = page.viewportSize();
+  await playFromTheInnToTheSummary(page, music, { width: 390, height: 844 });
   const again = page.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
   await expect(again).toBeVisible();
+  await expectSummaryOpensOnYourJourney(page, again); // a phone held upright
+  if (desktop) await page.setViewportSize(desktop);
   // The finished run's autosave was never written to: the replay has its own slot.
   const afterReplay = await savedGames(page);
   expect(afterReplay.find((g) => g.slot === 'auto')).toEqual(
@@ -301,6 +311,19 @@ test('play The Road to Jericho from a new profile to the chapter summary', async
   await expect(page.getByRole('heading', { name: 'A Storm on Galilee' })).toBeAttached();
   await snap(page, '12d-next-chapter');
 });
+
+/** The summary opens at its top: Your journey is on screen, and the dialog itself has focus. */
+async function expectSummaryOpensOnYourJourney(page: Page, summary: Locator): Promise<void> {
+  const heading = summary.getByRole('heading', { name: 'Your journey', exact: true });
+  const height = page.viewportSize()?.height ?? 0;
+  await expect
+    .poll(async () => {
+      const box = await heading.boundingBox();
+      return box !== null && box.y >= 0 && box.y + box.height <= height;
+    })
+    .toBe(true);
+  await expect(summary).toBeFocused();
+}
 
 /** Every save in the browser's storage, as far as these tests care. */
 async function savedGames(

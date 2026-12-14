@@ -506,6 +506,50 @@ describe('Chapter ending: what opens first', () => {
     await expectNoAxeViolations(container);
   });
 
+  it('opens on the dialog itself, not on a Try this moment again button further down', async () => {
+    const { runtime, harness } = await makeRuntime();
+    await finish(harness, [['choice-traveler', 'hurry-on']]);
+    await renderWithServices(
+      <ChapterSummary
+        runtime={runtime}
+        onReturnToTitle={() => undefined}
+        onTryAgain={() => undefined}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
+    // Focusing the first control would scroll the dialog past Your journey (no layout in jsdom:
+    // the e2e checks the heading is on screen).
+    expect(
+      within(dialog).getByRole('button', { name: /^Try this moment again/ }),
+    ).not.toHaveFocus();
+    expect(dialog).toHaveFocus();
+  });
+
+  it('keeps focus in the dialog when Shift+Tab is pressed on the dialog itself', async () => {
+    // jsdom has no layout, so every element reports no offsetParent; treat them all as shown.
+    const shown = vi
+      .spyOn(HTMLElement.prototype, 'offsetParent', 'get')
+      .mockReturnValue(document.body);
+    try {
+      const { runtime, harness } = await makeRuntime();
+      await finish(harness, [['choice-traveler', 'hurry-on']]);
+      await renderWithServices(
+        <ChapterSummary
+          runtime={runtime}
+          onReturnToTitle={() => undefined}
+          onTryAgain={() => undefined}
+        />,
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
+      expect(dialog).toHaveFocus();
+      await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+      const buttons = within(dialog).getAllByRole('button');
+      expect(buttons.at(-1)).toHaveFocus();
+    } finally {
+      shown.mockRestore();
+    }
+  });
+
   it('offers no replay for a choice made before the game kept snapshots, and still names the others', async () => {
     const { runtime, harness } = await makeRuntime();
     harness.dialogue.end();

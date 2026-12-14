@@ -70,7 +70,9 @@ export function Modal({
       }
       const first = focusables[0] as HTMLElement;
       const last = focusables[focusables.length - 1] as HTMLElement;
-      if (event.shiftKey && document.activeElement === first) {
+      // From the dialog itself (initialFocus 'container'), Shift+Tab wraps to the last control.
+      const atStart = document.activeElement === first || document.activeElement === node;
+      if (event.shiftKey && atStart) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {

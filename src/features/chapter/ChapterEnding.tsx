@@ -184,7 +184,13 @@ export function ChapterSummary({
   };
 
   return (
-    <Modal title={`Chapter complete: ${summary.chapterTitle}`} className="modal--full summary">
+    // Opens on the dialog itself, at the top: focusing the first control (a Try this moment
+    // again button, inside Your choices) would scroll Your journey out of sight.
+    <Modal
+      title={`Chapter complete: ${summary.chapterTitle}`}
+      className="modal--full summary"
+      initialFocus="container"
+    >
       {art && (
         <KeyArtImage art={art} className="summary__art" sizes="(max-width: 50rem) 100vw, 46rem" />
       )}
