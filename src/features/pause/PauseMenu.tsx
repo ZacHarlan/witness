@@ -58,7 +58,7 @@ export function PauseMenu({
             onClick={async () => {
               setSaving(true);
               runtime.autosaver.flush();
-              await runtime.saveTo('auto');
+              await runtime.saveTo(runtime.slot);
               await applyUpdate();
             }}
           >
@@ -114,7 +114,7 @@ export function PauseMenu({
         className="button button--ghost"
         onClick={async () => {
           runtime.autosaver.flush();
-          await runtime.saveTo('auto');
+          await runtime.saveTo(runtime.slot);
           onQuit();
         }}
       >

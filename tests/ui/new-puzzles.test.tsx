@@ -28,6 +28,7 @@ async function openPuzzle(chapter: ChapterInput, puzzleId: string, setup: Effect
     puzzles: harness.puzzles,
     controller: harness.controller,
     autosaver: { flush: () => undefined },
+    slot: 'auto',
     mountWorld: async () => undefined,
     releaseWorld: () => undefined,
     saveTo: async () => true,

@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { GameRuntime } from '@/app/game-runtime';
 import { leaveRun, prepareReplay } from '@/app/run-handover';
 import { saveId } from '@/application/save-service';
+import { PauseMenu } from '@/features/pause/PauseMenu';
 import { loadJericho } from '../support/harness';
-import { makeServices, TEST_PROFILE } from './helpers';
+import { makeServices, renderWithServices, TEST_PROFILE } from './helpers';
 
 /**
  * Leaving a finished run and replaying from a choice: the finished run's last write must
@@ -72,5 +74,63 @@ describe('trying a moment again', () => {
     expect(await prepareReplay(services, runtime, 'choice-malik')).toBeNull();
     const loaded = await services.saves.load(replayId(chapter.id));
     expect(loaded.ok).toBe(false);
+  });
+});
+
+describe('saving from the pause menu during a replay', () => {
+  /** Finish the chapter, try a moment again, and return the replay's own runtime. */
+  async function replayRun() {
+    const { services, chapter, runtime } = await finishedRun();
+    const start = await prepareReplay(services, runtime, 'choice-traveler');
+    if (!start) throw new Error('expected a replay');
+    const replay = new GameRuntime(
+      services,
+      chapter,
+      start.profile,
+      start.restored,
+      () => undefined,
+      start.resume,
+    );
+    return { services, chapter, replay };
+  }
+
+  async function expectFinishedRunKept(services: Awaited<ReturnType<typeof makeServices>>) {
+    const chapter = loadJericho();
+    const auto = await services.saves.load(autoId(chapter.id));
+    expect(auto.ok && auto.save.state.chapterComplete).toBe(true);
+    expect(auto.ok && auto.save.state.choices.map((c) => c.choiceId)).toEqual(['choice-traveler']);
+    const replay = await services.saves.load(replayId(chapter.id));
+    expect(replay.ok && replay.save.slot).toBe('replay');
+    expect(replay.ok && replay.save.state.chapterComplete).toBe(false);
+  }
+
+  it('Save and quit to title writes the replay slot and leaves the finished run’s auto save alone', async () => {
+    const { services, replay } = await replayRun();
+    expect(replay.slot).toBe('replay');
+    const onQuit = vi.fn();
+    await renderWithServices(
+      <PauseMenu runtime={replay} onSettings={() => undefined} onQuit={onQuit} />,
+      services,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save and quit to title' }));
+    await waitFor(() => expect(onQuit).toHaveBeenCalledOnce());
+    replay.dispose();
+    await replay.autosaver.settled();
+    await expectFinishedRunKept(services);
+  });
+
+  it('Save and update writes the replay slot and leaves the finished run’s auto save alone', async () => {
+    const { services, replay } = await replayRun();
+    services.notices.setState((n) => ({ ...n, updateAvailable: true }));
+    const applyUpdate = vi.fn(async () => undefined);
+    await renderWithServices(
+      <PauseMenu runtime={replay} onSettings={() => undefined} onQuit={() => undefined} />,
+      { ...services, applyUpdate },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save and update' }));
+    await waitFor(() => expect(applyUpdate).toHaveBeenCalledOnce());
+    replay.dispose();
+    await replay.autosaver.settled();
+    await expectFinishedRunKept(services);
   });
 });

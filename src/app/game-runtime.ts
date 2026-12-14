@@ -34,6 +34,8 @@ export class GameRuntime {
   readonly puzzles: PuzzleController;
   readonly controller: GameController;
   readonly autosaver: Autosaver;
+  /** The slot this run autosaves to: 'replay' for a replayed run, 'auto' otherwise. */
+  readonly slot: SaveSlot;
   private disposed = false;
   private unmountWorld: (() => void) | null = null;
   private mountGeneration = 0;
@@ -81,6 +83,7 @@ export class GameRuntime {
     });
     // A replayed run keeps to its own slot, so it never overwrites the run it came from.
     const slot: SaveSlot = save?.slot === 'replay' ? 'replay' : 'auto';
+    this.slot = slot;
     this.autosaver = new Autosaver(
       this.session,
       services.saves,
