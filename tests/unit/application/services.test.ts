@@ -8,6 +8,7 @@ import { SettingsService } from '@/application/settings-service';
 import { UiStore } from '@/application/ui-store';
 import { VirtualInput } from '@/application/input';
 import { timeOfDayLabel } from '@/application/time-of-day';
+import { CURRENT_SAVE_VERSION } from '@/domain/save';
 import { DEFAULT_SETTINGS } from '@/domain/settings';
 import {
   MemoryProfileRepository,
@@ -61,7 +62,9 @@ describe('SaveService', () => {
     const saves = new SaveService(repo, clock, logger);
     const result = await saves.load(v1.id);
     expect(result).toMatchObject({ ok: true, fromVersion: 1 });
-    expect((repo.records.get(v1.id) as { schemaVersion: number }).schemaVersion).toBe(2);
+    expect((repo.records.get(v1.id) as { schemaVersion: number }).schemaVersion).toBe(
+      CURRENT_SAVE_VERSION,
+    );
   });
 
   it('keeps listing readable saves when one is corrupt', async () => {
@@ -119,6 +122,25 @@ describe('Autosaver', () => {
     expect(put).toHaveBeenCalledTimes(2);
     autosaver.dispose();
     vi.useRealTimers();
+  });
+
+  it('writes a replayed run to its own slot and never to the autosave of the run it came from', async () => {
+    const h = await createHarness();
+    const repo = new MemorySaveRepository();
+    const saves = new SaveService(repo, clock, logger);
+    await saves.save('p1', 'auto', h.chapter, h.session.state); // the finished run
+    const finished = JSON.stringify(repo.records.get(saveId('p1', 'road-to-jericho', 'auto')));
+    const autosaver = new Autosaver(h.session, saves, 'p1', h.bus, () => undefined, 0, 'replay');
+    h.bus.emit({ type: 'SaveRequested', reason: 'chapter-complete' });
+    await autosaver.settled();
+    expect([...repo.records.keys()].sort()).toEqual([
+      saveId('p1', 'road-to-jericho', 'auto'),
+      saveId('p1', 'road-to-jericho', 'replay'),
+    ]);
+    expect(JSON.stringify(repo.records.get(saveId('p1', 'road-to-jericho', 'auto')))).toBe(
+      finished,
+    );
+    autosaver.dispose();
   });
 });
 

@@ -14,11 +14,17 @@ import { GameStateSchema } from './state/game-state';
  *   v1 — Phase-2 engine format: scene, position, boolean flags, item-id list.
  *   v2 — Full narrative state (quests, journal, clues, puzzles, choices…),
  *        ISO timestamps, a display label for the load menu.
+ *   v3 — `state.decisions`: a snapshot of the game at each moment a choice was
+ *        put to the player, so the chapter can be replayed from that choice. The
+ *        'replay' slot (the autosave of a replay) is new in this version too, but
+ *        needs no migration: no older save uses it.
  */
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
 
-export const SAVE_SLOTS = ['auto', 'manual-1', 'manual-2', 'manual-3'] as const;
+export const SAVE_SLOTS = ['auto', 'manual-1', 'manual-2', 'manual-3', 'replay'] as const;
 export type SaveSlot = (typeof SAVE_SLOTS)[number];
+/** The slots the player saves into by hand. */
+export const MANUAL_SLOTS = ['manual-1', 'manual-2', 'manual-3'] as const;
 
 export const SaveGameSchema = z.object({
   schemaVersion: z.literal(CURRENT_SAVE_VERSION),
@@ -89,6 +95,15 @@ export const MIGRATIONS: Record<number, Migration> = {
         playTimeMs: 0,
       },
     };
+  },
+  // v2 → v3: no decision snapshots exist for a run played before this version, so
+  // none are invented; the summary then offers no replay for those choices.
+  2: (raw) => {
+    const v2 = raw as { state?: unknown };
+    // A state that is not an object is left for the schema to report as corrupt.
+    const state =
+      typeof v2.state === 'object' && v2.state !== null ? { ...v2.state, decisions: {} } : v2.state;
+    return { ...v2, schemaVersion: 3, state };
   },
 };
 

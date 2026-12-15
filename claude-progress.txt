@@ -648,4 +648,20 @@ TESTS  : Vitest 870 -> 916 (go-to-list, no-spoilers content, deduction UI + axe,
          playthroughs). Chapters 2-4: goTo authored, p-sky/p-lamb/p-whose/p-hiding given offered lists; no lamp or
          reliability contradictions found (the Galilee lamp lines are gated by lamp-hung).
 NEXT   : A save made before this change starts with nothing sighted; it refills as the player looks around.
+-----------------------------------------------------------------------------------------------------------------
+2026-12-13 · Claude Code (claude-sonnet-5-5) · ZT-2: the ending leads with your story; next chapter and try again
+DONE   : Scripture Connection opens on the intro, the passage (Scripture text) and "Your journey and the story"; the
+         paraphrase and every later section are closed native disclosures (src/features/common/Disclosure.tsx).
+         Summary opens on Your journey / Your choices / What happened; People, Side quests, Discoveries, Themes,
+         Scripture references and Historical context are closed. "Next chapter" (registry order, same path as New
+         game, asks first if that chapter has saves). Each choice lists the other options' labels and offers "Try
+         this moment again": save v3 keeps `state.decisions` (a snapshot taken when a choice is put: dialogue node,
+         conversation start, or puzzle open); a replay is written to its own `replay` slot so the finished `auto`
+         save is never written to. See docs/save-data.md §9, game-design §10, authoring guide §9.
+TESTS  : Vitest 870 -> 905 (unit 808 + ui 97). New: decisions, save-migrations (v2 and v3 fixtures), replay
+         integration, ending-contract (all 4 chapters), ending UI + axe, Autosaver slot, GameRuntime replay.
+         e2e/chapter.spec.ts now covers the connection, the summary, try again (finished autosave untouched) and
+         Next chapter, on desktop and a Pixel 7 viewport.
+NEXT   : After merge, rebase-sensitive files (this file, feature_list.json, CHANGELOG.md "Unreleased") may conflict with
+         ZT-3 and ZT-4. Optional: a "Replay" label on the chapter card's Continue when the replay slot is newest.
 BLOCKED: none.

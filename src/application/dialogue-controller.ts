@@ -1,4 +1,5 @@
 import type { Chapter } from '@/domain/chapter';
+import { choicesPutBy, choicesRecordedByLines } from '@/domain/decisions';
 import {
   continuationOf,
   DialogueError,
@@ -55,6 +56,9 @@ export class DialogueController {
       this.logger.error(`Unknown dialogue '${dialogueId}'`);
       return false;
     }
+    // A choice made by what happens over the whole conversation is put as it begins.
+    for (const choiceId of choicesRecordedByLines(dialogue))
+      this.session.captureDecision(choiceId, { kind: 'conversation', dialogueId });
     const character = this.chapter.characters.find((c) => c.id === dialogue.characterId);
     // Choose the entry BEFORE recording the meeting, so a `met` condition means
     // "met before this conversation" (otherwise a stranger greets you like a friend).
@@ -93,6 +97,24 @@ export class DialogueController {
     this.session.dispatch(choice.effects);
     if (choice.next) this.enter(current.dialogue, choice.next);
     else this.end();
+  }
+
+  /**
+   * Put a conversation back at the node where a choice was put to the player
+   * (replaying from that moment). The node's effects already ran when the
+   * snapshot was taken, so only the view is shown.
+   */
+  resumeAt(dialogueId: string, nodeId: string): boolean {
+    if (this.active) return false;
+    const dialogue = this.chapter.dialogues.find((d) => d.id === dialogueId);
+    const node = dialogue?.nodes.find((n) => n.id === nodeId);
+    if (!dialogue || !node) {
+      this.logger.error(`Cannot resume '${dialogueId}' at '${nodeId}'`);
+      return false;
+    }
+    this.active = { dialogue, node };
+    this.render();
+    return true;
   }
 
   /** Continue from a node without choices. */
@@ -140,6 +162,13 @@ export class DialogueController {
     this.active = { dialogue, node };
     this.session.logDialogue({ dialogueId: dialogue.id, nodeId: node.id, choiceId: null });
     this.session.dispatch(node.effects);
+    // The moment a choice is put to the player is kept, so it can be played again.
+    for (const choiceId of choicesPutBy(node))
+      this.session.captureDecision(choiceId, {
+        kind: 'dialogue',
+        dialogueId: dialogue.id,
+        nodeId: node.id,
+      });
     // Effects may have ended the conversation's relevance but never the node itself.
     this.render();
   }

@@ -13,7 +13,8 @@ import { JournalOverlay } from '@/features/journal/JournalOverlay';
 import { GoToList } from '@/features/navigation/GoToList';
 import { PuzzleHost } from '@/features/puzzles/PuzzleHost';
 import { QuestLog } from '@/features/quests/QuestLog';
-import { flush, Player } from '../support/harness';
+import { LETTER_FROM_PAUL } from '@/content/chapters/letter-from-paul';
+import { flush, loadChapter, Player } from '../support/harness';
 import { expectNoAxeViolations, makeRuntime, makeServices, renderWithServices } from './helpers';
 
 async function instantText() {
@@ -376,6 +377,250 @@ describe('Chapter ending', () => {
       expect.stringContaining('art/key-art/road-to-jericho.webp'),
     );
     await expectNoAxeViolations(container);
+  });
+});
+
+describe('Chapter ending: what opens first', () => {
+  const closed = (container: Element): string[] =>
+    [...container.querySelectorAll('details.disclosure:not([open])')].map(
+      (d) => d.querySelector('summary')?.textContent ?? '',
+    );
+
+  it('Scripture Connection opens on the passage and the player’s journey; the rest waits, closed', async () => {
+    const user = userEvent.setup();
+    const { runtime, harness } = await makeRuntime();
+    harness.dialogue.end();
+    await flush();
+    const { container } = await renderWithServices(<ScriptureConnection runtime={runtime} />);
+    const dialog = screen.getByRole('dialog', { name: 'A Story on the Same Road' });
+    expect(within(dialog).getByText(/Jesus and the lawyer|same road/i)).toBeVisible();
+    // Shown: the Scripture text itself, and the comparisons with what the player did.
+    expect(within(dialog).getByRole('heading', { name: 'The passage' })).toBeVisible();
+    expect(within(dialog).getByText(/Behold, a certain lawyer stood up/)).toBeVisible();
+    expect(
+      within(dialog).getByRole('heading', { name: 'Your journey and the story' }),
+    ).toBeVisible();
+    // Kept in the page, closed: the paraphrase, the question behind it, the world, the readings.
+    expect(closed(container)).toEqual([
+      'The passage, in our own words',
+      'The question behind the story',
+      'The world of the story',
+      'How Christians have read it',
+    ]);
+    expect(within(dialog).getByText(/In our own words — not a quotation/)).not.toBeVisible();
+    // Opened on request, from the keyboard: Enter on the summary.
+    const readings = within(dialog).getByText('How Christians have read it');
+    await user.click(readings);
+    expect(readings.closest('details')).toHaveAttribute('open');
+    expect(within(dialog).getAllByText('Interpretation').length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText('Interpretation')[0]).toBeVisible();
+    await expectNoAxeViolations(container);
+  });
+
+  it('keeps every block’s badge, confidence, caveats, review label and sources in the page', async () => {
+    const { runtime: real, harness } = await makeRuntime();
+    harness.dialogue.end();
+    await flush();
+    // As if no editor had approved any of it yet: every block must say so.
+    const runtime = {
+      ...real,
+      chapter: {
+        ...real.chapter,
+        records: real.chapter.records.map((r) => ({
+          ...r,
+          governance: { ...r.governance, status: 'sources-attached' as const },
+        })),
+      },
+    };
+    const { container } = await renderWithServices(<ScriptureConnection runtime={runtime} />);
+    const blocks = [...container.querySelectorAll('article.content-block')];
+    const wanted = runtime.chapter.scriptureConnection.sections.flatMap((s) => s.recordIds);
+    expect(blocks.length).toBe(wanted.length);
+    for (const block of blocks) {
+      expect(block.querySelector('.badge')).not.toBeNull();
+      expect(block.textContent).toContain('Awaiting editorial review');
+    }
+    expect(container.textContent).toContain('Christians may understand this differently');
+    expect(container.textContent).toContain('Confidence:');
+    expect(container.querySelectorAll('details.sources').length).toBeGreaterThan(0);
+  });
+
+  const finish = async (
+    harness: Awaited<ReturnType<typeof makeRuntime>>['harness'],
+    picks: Array<[string, string]>,
+  ) => {
+    harness.dialogue.end();
+    await flush();
+    for (const [choice, option] of picks) {
+      harness.session.captureDecision(choice, { kind: 'conversation', dialogueId: 'd-test' });
+      harness.session.dispatch([{ type: 'recordChoice', choice, option }]);
+    }
+    harness.session.dispatch([{ type: 'completeChapter' }]);
+  };
+
+  it('summary opens on the journey, the choices and what followed; the rest waits, closed', async () => {
+    const { runtime, harness } = await makeRuntime();
+    await finish(harness, [['choice-traveler', 'hurry-on']]);
+    const { container } = await renderWithServices(
+      <ChapterSummary runtime={runtime} onReturnToTitle={() => undefined} />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
+    for (const name of ['Your journey', 'Your choices', 'What happened because of your choices'])
+      expect(within(dialog).getByRole('heading', { name })).toBeVisible();
+    expect(closed(container)).toEqual([
+      'Discoveries',
+      'Themes',
+      'Scripture references',
+      'Historical context',
+    ]);
+    // The text is still there to open (and to find in the page).
+    expect(within(dialog).getByText('Luke 10:25–37')).not.toBeVisible();
+    await userEvent.click(within(dialog).getByText('Scripture references'));
+    expect(within(dialog).getAllByText('Luke 10:25–37')[0]).toBeVisible();
+    await expectNoAxeViolations(container);
+  });
+
+  it('names the other options of each choice, without judging them, and offers to try the moment again', async () => {
+    const user = userEvent.setup();
+    const { runtime, harness } = await makeRuntime();
+    await finish(harness, [['choice-traveler', 'hurry-on']]);
+    const tryAgain = vi.fn();
+    const { container } = await renderWithServices(
+      <ChapterSummary runtime={runtime} onReturnToTitle={() => undefined} onTryAgain={tryAgain} />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
+    const def = runtime.chapter.choices.find((c) => c.id === 'choice-traveler');
+    const others = def?.options.filter((o) => o.id !== 'hurry-on') ?? [];
+    expect(others.length).toBeGreaterThan(0);
+    for (const o of others) expect(within(dialog).getByText(o.label)).toBeVisible();
+    expect(within(dialog).getByText('The other options there were:')).toBeVisible();
+    expect(dialog.textContent).not.toMatch(
+      /\b(best|better|worse|correct|wrong|score|rank|grade)\b/i,
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: `Try this moment again: ${def?.prompt ?? ''}`,
+      }),
+    );
+    expect(tryAgain).toHaveBeenCalledWith('choice-traveler');
+    await expectNoAxeViolations(container);
+  });
+
+  it('opens on the dialog itself, not on a Try this moment again button further down', async () => {
+    const { runtime, harness } = await makeRuntime();
+    await finish(harness, [['choice-traveler', 'hurry-on']]);
+    await renderWithServices(
+      <ChapterSummary
+        runtime={runtime}
+        onReturnToTitle={() => undefined}
+        onTryAgain={() => undefined}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
+    // Focusing the first control would scroll the dialog past Your journey (no layout in jsdom:
+    // the e2e checks the heading is on screen).
+    expect(
+      within(dialog).getByRole('button', { name: /^Try this moment again/ }),
+    ).not.toHaveFocus();
+    expect(dialog).toHaveFocus();
+  });
+
+  it('keeps focus in the dialog when Shift+Tab is pressed on the dialog itself', async () => {
+    // jsdom has no layout, so every element reports no offsetParent; treat them all as shown.
+    const shown = vi
+      .spyOn(HTMLElement.prototype, 'offsetParent', 'get')
+      .mockReturnValue(document.body);
+    try {
+      const { runtime, harness } = await makeRuntime();
+      await finish(harness, [['choice-traveler', 'hurry-on']]);
+      await renderWithServices(
+        <ChapterSummary
+          runtime={runtime}
+          onReturnToTitle={() => undefined}
+          onTryAgain={() => undefined}
+        />,
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
+      expect(dialog).toHaveFocus();
+      await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+      const buttons = within(dialog).getAllByRole('button');
+      expect(buttons.at(-1)).toHaveFocus();
+    } finally {
+      shown.mockRestore();
+    }
+  });
+
+  it('offers no replay for a choice made before the game kept snapshots, and still names the others', async () => {
+    const { runtime, harness } = await makeRuntime();
+    harness.dialogue.end();
+    await flush();
+    harness.session.dispatch([
+      { type: 'recordChoice', choice: 'choice-traveler', option: 'hurry-on' },
+      { type: 'completeChapter' },
+    ]);
+    await renderWithServices(
+      <ChapterSummary
+        runtime={runtime}
+        onReturnToTitle={() => undefined}
+        onTryAgain={() => undefined}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
+    expect(within(dialog).queryByRole('button', { name: /Try this moment again/ })).toBeNull();
+    expect(within(dialog).getByText('The other options there were:')).toBeVisible();
+  });
+
+  it('starts the next chapter for the same player, asking first when it already has a save', async () => {
+    const user = userEvent.setup();
+    const { runtime, harness } = await makeRuntime();
+    await finish(harness, [['choice-traveler', 'hurry-on']]);
+    const services = await makeServices();
+    const next = vi.fn();
+    await renderWithServices(
+      <ChapterSummary runtime={runtime} onReturnToTitle={() => undefined} onNextChapter={next} />,
+      services,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
+    const button = within(dialog).getByRole('button', { name: 'Next chapter' });
+    expect(button).toHaveAccessibleDescription('Next: Chapter 2, A Storm on Galilee');
+    await user.click(button);
+    await waitFor(() => expect(next).toHaveBeenCalledWith('storm-on-galilee'));
+
+    // With a save already there, it asks, like New game on the chapter list.
+    next.mockClear();
+    const storm = loadChapter(
+      (await import('@/content/chapters/storm-on-galilee')).STORM_ON_GALILEE,
+    );
+    const h2 = await makeRuntime(storm);
+    await services.saves.save(runtime.profile.id, 'auto', storm, h2.harness.state());
+    await user.click(button);
+    const confirm = await within(dialog).findByRole('button', { name: 'Start Chapter 2 again' });
+    expect(next).not.toHaveBeenCalled();
+    expect(confirm).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(within(dialog).queryByRole('button', { name: 'Start Chapter 2 again' })).toBeNull();
+    await user.click(button);
+    await user.click(await within(dialog).findByRole('button', { name: 'Start Chapter 2 again' }));
+    expect(next).toHaveBeenCalledWith('storm-on-galilee');
+  });
+
+  it('has no Next chapter button on the last chapter', async () => {
+    const letter = loadChapter(LETTER_FROM_PAUL);
+    const { runtime, harness } = await makeRuntime(letter);
+    harness.dialogue.end();
+    await flush();
+    harness.session.dispatch([{ type: 'completeChapter' }]);
+    await renderWithServices(
+      <ChapterSummary
+        runtime={runtime}
+        onReturnToTitle={() => undefined}
+        onNextChapter={() => undefined}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Chapter complete: A Letter from Paul' });
+    expect(within(dialog).queryByRole('button', { name: 'Next chapter' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Return to title' })).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Keep exploring' })).toBeVisible();
   });
 });
 

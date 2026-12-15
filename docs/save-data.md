@@ -43,23 +43,24 @@ The message appears on the title screen and as a floating notice in-game.
 |---|---|---|
 | `auto` | Autosave (§5), "Save and quit to title" | "Autosave" |
 | `manual-1`, `manual-2`, `manual-3` | Pause menu → "Save to slot 1/2/3" | "Save slot 1/2/3" |
+| `replay` | Autosave of a run started by "Try this moment again" (§9) | "Replay from a choice" |
 
-- A save's id is `saveId(profileId, chapterId, slot)` = `` `${profileId}:${chapterId}:${slot}` ``, so each profile has **at most four saves per chapter**, and writing a slot overwrites it. Saves written before chapter scoping used `` `${profileId}:${slot}` ``; they still list and load, and the first save to the same chapter and slot under the new id deletes the old one.
+- A save's id is `saveId(profileId, chapterId, slot)` = `` `${profileId}:${chapterId}:${slot}` ``, so each profile has **at most five saves per chapter** (the four slots and `replay`), and writing a slot overwrites it. Saves written before chapter scoping used `` `${profileId}:${slot}` ``; they still list and load, and the first save to the same chapter and slot under the new id deletes the old one.
 - The id does **not** include the chapter. With a single playable chapter this is invisible, but a second chapter would share the same four slots per profile (see §8).
 - The chapter-select screen groups a profile's saves by `chapterId`. **Continue** loads the most recent one (by `savedAt`), and **Load a saved game** lists them all in slot order (`auto`, `manual-1..3`) with scene name, play time, save time and current objective.
 - Starting a **New game** when saves exist asks for confirmation. The existing `auto` slot is overwritten the first time the new game autosaves, and manual slots are kept.
 - The UI never deletes individual saves. Removing a profile deletes the profile **and all its saves**. (`SaveService.delete()` exists but has no caller in `src/`.)
 
-## 3. `SaveGame` (schema version 2)
+## 3. `SaveGame` (schema version 3)
 
 `SaveGameSchema` in [src/domain/save.ts](../src/domain/save.ts):
 
 | Field | Type / constraint | Meaning |
 |---|---|---|
-| `schemaVersion` | literal `2` (`CURRENT_SAVE_VERSION`) | Save format version. Anything else is migrated or rejected. |
+| `schemaVersion` | literal `3` (`CURRENT_SAVE_VERSION`) | Save format version. Anything else is migrated or rejected. |
 | `id` | non-empty string | `` `${profileId}:${chapterId}:${slot}` `` (older saves: `` `${profileId}:${slot}` ``). It is also the IndexedDB key. |
 | `profileId` | non-empty string | Owning `PlayerProfile.id`. Indexed by `byProfile`. |
-| `slot` | `auto` · `manual-1` · `manual-2` · `manual-3` | See §2. |
+| `slot` | `auto` · `manual-1` · `manual-2` · `manual-3` · `replay` | See §2. |
 | `chapterId` | non-empty string | Chapter this run belongs to (for example `road-to-jericho`). |
 | `contentVersion` | non-empty string | `Chapter.contentVersion` at save time (Chapter 1: `1.0.0-draft`). `legacy-v1` for saves migrated from v1. It is recorded, but **not currently compared** on load. |
 | `savedAt` | ISO 8601 datetime string | From the injected `Clock` (`new Date(clock.now()).toISOString()`). |
@@ -123,14 +124,16 @@ The `label` is denormalised, so the load menu can describe a save without loadin
 
 | Trigger | Mechanism | Slot | Timing |
 |---|---|---|---|
-| Entering a scene | `GameSession.enterScene` publishes `SaveRequested {scene-change}` | `auto` | debounced (600 ms after the last request) |
-| A quest stage advances or a quest completes | `stepQuest` emits `SaveRequested {quest-progress}` | `auto` | debounced |
-| A puzzle is solved | `PuzzleController.complete` publishes `SaveRequested {puzzle}` | `auto` | debounced |
-| The chapter completes | `completeChapter` effect emits `SaveRequested {chapter-complete}` | `auto` | **immediately** (pending debounce cancelled) |
-| The page is hidden or closed | `GameScreen` calls `autosaver.flush()` on `pagehide` and `visibilitychange` | `auto` | a pending debounced write runs now |
-| Leaving the chapter | `GameRuntime.dispose()` → `Autosaver.dispose()` flushes | `auto` | a pending debounced write runs now |
+| Entering a scene | `GameSession.enterScene` publishes `SaveRequested {scene-change}` | `auto` / `replay` | debounced (600 ms after the last request) |
+| A quest stage advances or a quest completes | `stepQuest` emits `SaveRequested {quest-progress}` | `auto` / `replay` | debounced |
+| A puzzle is solved | `PuzzleController.complete` publishes `SaveRequested {puzzle}` | `auto` / `replay` | debounced |
+| The chapter completes | `completeChapter` effect emits `SaveRequested {chapter-complete}` | `auto` / `replay` | **immediately** (pending debounce cancelled) |
+| The page is hidden or closed | `GameScreen` calls `autosaver.flush()` on `pagehide` and `visibilitychange` | `auto` / `replay` | a pending debounced write runs now |
+| Leaving the chapter | `GameRuntime.dispose()` → `Autosaver.dispose()` flushes | `auto` / `replay` | a pending debounced write runs now |
 | Pause → "Save to slot N" | `GameRuntime.saveTo('manual-N')` | `manual-N` | immediately, with a toast |
-| Pause → "Save and quit to title" | flush, then `saveTo('auto')` | `auto` | immediately |
+| Pause → "Save and quit to title" | flush, then `saveTo(runtime.slot)` | `auto` / `replay` | immediately |
+
+`auto` / `replay` is the run's own slot, `GameRuntime.slot` (the autosaver writes only that slot): `replay` for a run started by "Try this moment again" (§9), `auto` otherwise. A replay never writes the finished run's `auto` save.
 
 All writes go through `Autosaver.write(slot)`, which chains each write after the previous one, so writes never overlap, and then calls `SaveService.save()`. `SaveService.build()` fills the envelope from the current chapter and state. The `SaveRequested` reason `manual` exists in the event type, but the autosaver ignores it, and nothing in `src/` publishes it.
 
@@ -169,9 +172,17 @@ Other storage outcomes handled by `SaveService`:
 - Profiles hold a nickname and a look, with no email, birthday or real name. Deleting a profile deletes its saves.
 - There is no export, import or cloud sync. The seams for adding sync later, and the privacy rules any sync must follow, are in [future-aws.md](future-aws.md).
 
-## 8. How to add save version 3
+## 9. Decision snapshots and replay
 
-Use this checklist whenever the persisted shape changes. That means any field added, removed, renamed or re-typed in `SaveGameSchema` or `GameStateSchema`, including their nested schemas.
+**v3 adds `state.decisions`**: for each choice the game puts to the player, a snapshot of the game as it stood at that moment (`DecisionPoint` in [game-state.ts](../src/domain/state/game-state.ts): `choiceId`, `resume`, and `state`, which is the whole state minus `decisions`, so snapshots never nest). Taken by `GameSession.captureDecision` ([decisions.ts](../src/domain/decisions.ts)) as the choice is put: when a dialogue node whose options record it is entered (`resume.kind = 'dialogue'`), when a conversation that records it in its own lines begins (`'conversation'`), or when its puzzle opens (`'puzzle'`). A choice already made is not captured again; the newest presentation before it is made wins. Cost: one extra copy of the state per choice (a few KB each).
+
+**Trying a moment again** (`replayFrom`): the summary's button asks `App` for a new run whose state is the snapshot, with the snapshots of the choices made before it and none of the later ones. It is written to the **`replay`** slot (`saveId(profile, chapter, 'replay')`) and the runtime's `Autosaver` writes only that slot, so the finished run's `auto` save, and the manual slots, are never touched (a unit test and the chapter e2e check this). When the world is up, `GameController.resumeDecision` puts the choice to the player again (shows the node, starts the conversation, or opens the puzzle). Loading the `replay` slot from the chapter list continues in `replay`.
+
+**Limits.** A run from before v3 has no snapshots, so its choices list their other options but offer no replay (migration `MIGRATIONS[2]` sets `decisions: {}`; nothing is invented). A choice that only a quest outcome records is not put on any screen and has no replay. There is one `replay` slot per chapter: starting another replay, or finishing nothing, replaces the previous replay run, never the finished game. A replay restores the story state, not the Phaser world: NPC positions follow the state as on any load. Snapshots never contain the reflection text (`snapshotOf` strips it, as it strips `decisions`), so the reflection lives in one place only; a replay starts with none. Snapshots go stale if a chapter's content changes under them, the same known limit as saves (§8 step 9: `contentVersion` is recorded but not compared).
+
+## 8. How to add the next save version
+
+(The steps are written as they were for v2 → v3; the v3 change, which only added a state field, used a lenient migration that sets the default and leaves a damaged state for schema validation to report as `corrupt`.) Use this checklist whenever the persisted shape changes. That means any field added, removed, renamed or re-typed in `SaveGameSchema` or `GameStateSchema`, including their nested schemas.
 
 1. **Keep the v2 schema.** Copy the current `SaveGameSchema` (with the `GameStateSchema` it uses) to a frozen `SaveGameV2Schema` (plus a frozen `GameStateV2Schema` if the state changes), the same way `SaveGameV1Schema` is kept. Old saves must stay parseable even after the live schema changes.
 2. **Bump the version.** Set `CURRENT_SAVE_VERSION = 3`. `SaveGameSchema.schemaVersion` follows automatically through `z.literal(CURRENT_SAVE_VERSION)`.

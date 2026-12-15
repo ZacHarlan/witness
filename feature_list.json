@@ -421,5 +421,14 @@
     "priority": 1,
     "hermetic": true,
     "passes": true
+  },
+  {
+    "id": "ending-leads-with-your-story",
+    "category": "functional",
+    "description": "ZT-2: the chapter ending leads with the player's story. The Scripture Connection opens on the passage and 'Your journey and the story' with the rest in closed disclosures; the summary opens on journey, choices and consequences with the rest closed; a Next chapter button starts the following chapter by New game's path; each choice names the other options (no ranking) and 'Try this moment again' replays from a snapshot taken when it was put (save v3, own 'replay' slot, the finished save never overwritten); no score, rank or best ending.",
+    "verification": "npx --no-install vitest run tests/unit/domain/decisions.test.ts tests/unit/domain/save-migrations.test.ts tests/integration/replay.test.ts tests/content/ending-contract.test.ts tests/ui/game-ui.test.tsx tests/ui/game-runtime.test.tsx",
+    "priority": 2,
+    "hermetic": true,
+    "passes": true
   }
 ]

@@ -35,6 +35,47 @@ describe('save migrations', () => {
     expect(SaveGameSchema.safeParse(result.save).success).toBe(true);
   });
 
+  it('migrates a v1 save through v2 to v3 with no decision snapshots', () => {
+    const result = migrateSave(fixture('v1-market.json'));
+    if (!result.ok) throw new Error('fixture should migrate');
+    expect(result.save.state.decisions).toEqual({});
+  });
+
+  it('migrates a finished v2 save (made before replay existed) to v3, keeping everything it had', () => {
+    const raw = fixture('v2-chapter-complete.json') as { state: Record<string, unknown> };
+    const result = migrateSave(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fromVersion).toBe(2);
+    expect(result.save.schemaVersion).toBe(CURRENT_SAVE_VERSION);
+    expect(result.save.state.decisions).toEqual({});
+    expect(result.save.state.chapterComplete).toBe(true);
+    expect(result.save.state.choices).toEqual(raw.state.choices);
+    expect(result.save.state.reflection).toEqual(raw.state.reflection);
+    expect(result.save.slot).toBe('auto');
+  });
+
+  it('accepts a v3 save that carries a decision snapshot, and the replay slot', () => {
+    const result = migrateSave(fixture('v3-with-decision.json'));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.fromVersion).toBe(3);
+    expect(result.save.slot).toBe('replay');
+    expect(result.save.state.decisions['choice-traveler']?.resume).toEqual({
+      kind: 'dialogue',
+      dialogueId: 'd-menashe-road',
+      nodeId: 'decide',
+    });
+    expect(result.save.state.decisions['choice-traveler']?.state.choices).toEqual([]);
+  });
+
+  it('reports a v2 save whose state is not an object as corrupt, not as a crash', () => {
+    expect(migrateSave({ schemaVersion: 2, id: 'x', state: 'nope' })).toMatchObject({
+      ok: false,
+      error: { kind: 'corrupt' },
+    });
+  });
+
   it('is idempotent for current-version saves', () => {
     const first = migrateSave(fixture('v1-market.json'));
     if (!first.ok) throw new Error('fixture should migrate');

@@ -39,6 +39,7 @@ function at(
     reflection: null,
     chapterComplete: false,
     playTimeMs: 0,
+    decisions: {},
   };
   if (patch.stage)
     base.quests['q-remedy'] = {

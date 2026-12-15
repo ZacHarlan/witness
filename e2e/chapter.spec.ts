@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   choose,
   continueDialogue,
@@ -9,10 +9,89 @@ import {
   newGame,
   openApp,
   setFastSettings,
+  skipTeaser,
   snap,
   waitForWorld,
   timeLimit,
 } from './support';
+
+/**
+ * From the moment the inn's decision is put to the player (Salome's greeting) to the end of the
+ * chapter, as far as the Scripture Connection, the reflection and the summary opening.
+ */
+async function playFromTheInnToTheSummary(
+  page: Page,
+  music: Locator,
+  /** The screen size the summary opens at (the rest is played at the default size). */
+  summaryViewport?: { width: number; height: number },
+): Promise<void> {
+  await choose(page, /A man was robbed below the bend/);
+  await endDialogue(page);
+
+  // Whose Cloak? A striped cloak on the sacks by the inn gate.
+  await goTo(page, 'Examine A cloak with a blue stripe, on the sacks');
+  await choose(page, 'Think it through.');
+  await endDialogue(page);
+  const cloak = page.getByRole('dialog', { name: 'Whose Cloak?' });
+  await cloak.getByLabel(/The robbed traveler’s/).check();
+  await cloak.getByLabel(/A strip torn from the hem/).check();
+  await cloak.getByLabel(/It smells of olive oil/).check();
+  await snap(page, '09b-cloak');
+  await cloak.getByRole('button', { name: 'Present my reasoning' }).click();
+  await expect(cloak.getByText('Solved!')).toBeVisible();
+  await cloak.getByRole('button', { name: 'Continue' }).click();
+  await goTo(page, 'Talk to Salome the innkeeper');
+  await choose(page, 'I know whose that striped cloak is.');
+  await choose(page, 'The man who was robbed below the bend. Menashe.');
+  await choose(page, 'Thank you.');
+  await endDialogue(page);
+
+  await goTo(page, 'Talk to Rivka');
+  await choose(page, 'I found a man who’d been robbed below the bend.');
+  await endDialogue(page); // Rivka goes to prepare the remedy
+
+  // While it steeps, keep Natan company; Yair comes in at the end.
+  await goTo(page, 'Talk to Natan');
+  await choose(page, 'Not quite. I met a shepherd boy on the ridge — Eli.');
+  await choose(page, 'No robbers. But I found a man they had robbed.');
+  await choose(page, 'His name is Menashe. He sells olive oil. He’s a Samaritan.');
+  await choose(page, 'Like anyone. He was hurt, and frightened, and thirsty.');
+  await choose(page, 'Yes. More than once.');
+  await snap(page, '10-yair');
+  await choose(page, 'A Samaritan?');
+  await continueDialogue(page);
+  await endDialogue(page);
+
+  const connection = page.getByRole('dialog', { name: 'A Story on the Same Road' });
+  await expect(connection).toBeVisible();
+  await expect(connection).toContainText(
+    'Behold, a certain lawyer stood up and tested him', // the approved World English Bible text
+  );
+  await expect(connection).toContainText('In our own words — not a quotation');
+  // It opens on the passage and on what the player did; the rest waits to be opened.
+  await expect(
+    connection.getByRole('heading', { name: 'Your journey and the story' }),
+  ).toBeVisible();
+  await expect(connection.getByText('Behold, a certain lawyer stood up')).toBeVisible();
+  await expect(connection.getByText('In our own words — not a quotation')).toBeHidden();
+  const readings = connection.getByText('How Christians have read it', { exact: true });
+  await expect(readings).toBeVisible();
+  await readings.click();
+  await expect(
+    connection.getByRole('heading', { name: 'An early Christian reading' }).first(),
+  ).toBeVisible();
+  await expect(music).toHaveAttribute('data-music', 'meditative-middle-eastern-flute');
+  await snap(page, '11-connection');
+  await connection.getByRole('button', { name: 'Continue' }).click();
+  const reflect = page.getByRole('dialog', { name: 'Reflect' });
+  await reflect
+    .getByLabel('Your reflection (optional)')
+    .fill('Stopping was hard because I was scared.');
+  if (summaryViewport) await page.setViewportSize(summaryViewport);
+  await reflect.getByRole('button', { name: 'Save and continue' }).click();
+
+  // 14–15
+}
 
 /**
  * The required end-to-end journey (see docs/testing-strategy.md):
@@ -23,7 +102,9 @@ import {
  *  Scripture references.
  */
 test('play The Road to Jericho from a new profile to the chapter summary', async ({ page }) => {
-  test.setTimeout(timeLimit(240_000));
+  // The whole chapter, then a replay of its second half: 5.2 minutes on a normal CI runner, so 8 minutes
+  // (the old limit) was lost the day the runners ran half again as slow. Generous, like the others.
+  test.setTimeout(timeLimit(420_000));
   await openApp(page);
   await setFastSettings(page);
   // The music, as the game exposes it (src/app/services.ts).
@@ -176,61 +257,10 @@ test('play The Road to Jericho from a new profile to the chapter summary', async
 
   await goTo(page, 'Talk to Salome the innkeeper');
   await continueDialogue(page); // arrival narration, then Salome
-  await choose(page, /A man was robbed below the bend/);
-  await endDialogue(page);
-
-  // Whose Cloak? A striped cloak on the sacks by the inn gate.
-  await goTo(page, 'Examine A cloak with a blue stripe, on the sacks');
-  await choose(page, 'Think it through.');
-  await endDialogue(page);
-  const cloak = page.getByRole('dialog', { name: 'Whose Cloak?' });
-  await cloak.getByLabel(/The robbed traveler’s/).check();
-  await cloak.getByLabel(/A strip torn from the hem/).check();
-  await cloak.getByLabel(/It smells of olive oil/).check();
-  await snap(page, '09b-cloak');
-  await cloak.getByRole('button', { name: 'Present my reasoning' }).click();
-  await expect(cloak.getByText('Solved!')).toBeVisible();
-  await cloak.getByRole('button', { name: 'Continue' }).click();
-  await goTo(page, 'Talk to Salome the innkeeper');
-  await choose(page, 'I know whose that striped cloak is.');
-  await choose(page, 'The man who was robbed below the bend. Menashe.');
-  await choose(page, 'Thank you.');
-  await endDialogue(page);
-
-  await goTo(page, 'Talk to Rivka');
-  await choose(page, 'I found a man who’d been robbed below the bend.');
-  await endDialogue(page); // Rivka goes to prepare the remedy
-
-  // While it steeps, keep Natan company; Yair comes in at the end.
-  await goTo(page, 'Talk to Natan');
-  await choose(page, 'Not quite. I met a shepherd boy on the ridge — Eli.');
-  await choose(page, 'No robbers. But I found a man they had robbed.');
-  await choose(page, 'His name is Menashe. He sells olive oil. He’s a Samaritan.');
-  await choose(page, 'Like anyone. He was hurt, and frightened, and thirsty.');
-  await choose(page, 'Yes. More than once.');
-  await snap(page, '10-yair');
-  await choose(page, 'A Samaritan?');
-  await continueDialogue(page);
-  await endDialogue(page);
-
-  const connection = page.getByRole('dialog', { name: 'A Story on the Same Road' });
-  await expect(connection).toBeVisible();
-  await expect(connection).toContainText(
-    'Behold, a certain lawyer stood up and tested him', // the approved World English Bible text
-  );
-  await expect(connection).toContainText('In our own words — not a quotation');
-  await expect(music).toHaveAttribute('data-music', 'meditative-middle-eastern-flute');
-  await snap(page, '11-connection');
-  await connection.getByRole('button', { name: 'Continue' }).click();
-  const reflect = page.getByRole('dialog', { name: 'Reflect' });
-  await reflect
-    .getByLabel('Your reflection (optional)')
-    .fill('Stopping was hard because I was scared.');
-  await reflect.getByRole('button', { name: 'Save and continue' }).click();
-
-  // 14–15
+  await playFromTheInnToTheSummary(page, music);
   const summary = page.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
   await expect(summary).toBeVisible();
+  await expectSummaryOpensOnYourJourney(page, summary); // 1280×720
   await snap(page, '12-summary');
   await expect(summary).toContainText('Salome’s son Asher brought Menashe to the inn');
   await expect(summary).toContainText('Menashe’s own cloak, thrown away by the robbers');
@@ -239,4 +269,90 @@ test('play The Road to Jericho from a new profile to the chapter summary', async
   await expect(summary).toContainText('Luke 10:25–37');
   await expect(summary).toContainText('Leviticus 19:18');
   await expect(summary).not.toContainText(/score|points|holiness/i);
+
+  // It leads with the journey, the choices and what followed; the rest waits, closed.
+  for (const name of ['Your journey', 'Your choices', 'What happened because of your choices'])
+    await expect(summary.getByRole('heading', { name, exact: true })).toBeVisible();
+  await expect(summary.getByText('Luke 10:25–37').first()).toBeHidden();
+  await summary.getByText('Scripture references', { exact: true }).click();
+  await expect(summary.getByText('Luke 10:25–37').first()).toBeVisible();
+  // Each choice names the other options there were, without ranking them.
+  const innChoice = summary.locator('dl.choices-list > div').filter({ hasText: 'Menashe’s care' });
+  await expect(innChoice.getByText('The other options there were:')).toBeVisible();
+  await expect(innChoice.getByText('You paid two coins')).toBeVisible();
+  await snap(page, '12b-summary-choices');
+
+  // Try this moment again: the chapter starts again from the choice, in its own save.
+  const finishedSaves = await savedGames(page);
+  expect(finishedSaves.filter((g) => g.slot === 'auto').map((g) => g.complete)).toEqual([true]);
+  await innChoice.getByRole('button', { name: /^Try this moment again/ }).click();
+  await expect(page.locator('.viewport canvas')).toBeVisible({ timeout: 30_000 });
+  await expectScene(page, 'Jericho, the city of palm trees');
+  await snap(page, '12c-replay-from-the-inn');
+  const desktop = page.viewportSize();
+  await playFromTheInnToTheSummary(page, music, { width: 390, height: 844 });
+  const again = page.getByRole('dialog', { name: 'Chapter complete: The Road to Jericho' });
+  await expect(again).toBeVisible();
+  await expectSummaryOpensOnYourJourney(page, again); // a phone held upright
+  if (desktop) await page.setViewportSize(desktop);
+  // The finished run's autosave was never written to: the replay has its own slot.
+  const afterReplay = await savedGames(page);
+  expect(afterReplay.find((g) => g.slot === 'auto')).toEqual(
+    finishedSaves.find((g) => g.slot === 'auto'),
+  );
+  expect(afterReplay.find((g) => g.slot === 'replay')?.complete).toBe(true);
+
+  // Next chapter: the same path as New game on the chapter list, teaser and all.
+  await expect(again.getByRole('button', { name: 'Next chapter' })).toHaveAccessibleDescription(
+    'Next: Chapter 2, A Storm on Galilee',
+  );
+  await again.getByRole('button', { name: 'Next chapter' }).click();
+  await skipTeaser(page);
+  await waitForWorld(page);
+  await expect(page.locator('.hud__scene')).not.toHaveText('Jericho, the city of palm trees');
+  await expect(page.getByRole('heading', { name: 'A Storm on Galilee' })).toBeAttached();
+  await snap(page, '12d-next-chapter');
 });
+
+/** The summary opens at its top: Your journey is on screen, and the dialog itself has focus. */
+async function expectSummaryOpensOnYourJourney(page: Page, summary: Locator): Promise<void> {
+  const heading = summary.getByRole('heading', { name: 'Your journey', exact: true });
+  const height = page.viewportSize()?.height ?? 0;
+  await expect
+    .poll(async () => {
+      const box = await heading.boundingBox();
+      return box !== null && box.y >= 0 && box.y + box.height <= height;
+    })
+    .toBe(true);
+  await expect(summary).toBeFocused();
+}
+
+/** Every save in the browser's storage, as far as these tests care. */
+async function savedGames(
+  page: Page,
+): Promise<Array<{ id: string; slot: string; complete: boolean; savedAt: string }>> {
+  return page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('witness-game');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const all: Array<{
+      id: string;
+      slot: string;
+      savedAt: string;
+      state: { chapterComplete: boolean };
+    }> = await new Promise((resolve, reject) => {
+      const req = db.transaction('saves').objectStore('saves').getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return all.map((g) => ({
+      id: g.id,
+      slot: g.slot,
+      complete: g.state.chapterComplete,
+      savedAt: g.savedAt,
+    }));
+  });
+}

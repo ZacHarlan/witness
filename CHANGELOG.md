@@ -7,6 +7,9 @@ Witness follows [semantic versioning](https://semver.org/). Before 1.0, a minor 
 - Deduction puzzles show only the clues that bear on their question, with no Reliable/Questionable label before you solve them; the journal keeps the label back too (ZT-3).
 - Chapter 1: the packing puzzle no longer hints at the twist; the how-to-play text names the floating stick (ZT-3).
 - Chapter 1: arriving in Jericho after dark without a lamp now keeps you from Rivka until you have rested at the inn, and no text claims a lamp you do not carry (ZT-1).
+- The chapter ending leads with your story (ZT-2): the Scripture Connection opens on the passage and "Your journey and the story", and the summary on your journey, your choices and what followed; everything else stays in the page, closed, until you open it.
+- A "Next chapter" button on the summary starts the following chapter, the way New game does (teaser included).
+- Each choice in the summary names the other options there were (no ranking), and "Try this moment again" replays the chapter from that choice in its own save slot; your finished game is never overwritten. Save format version 3 (older saves load as before; their choices have no replay).
 
 ## 0.9.0 — 2026-10-01
 - Realistic people in the world: every character rebuilt on a MakeHuman body that matches their portrait, with simulated linen and wool clothes and a real gait (#23).
