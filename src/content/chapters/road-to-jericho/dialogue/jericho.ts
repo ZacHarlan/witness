@@ -410,16 +410,15 @@ export const JERICHO_DIALOGUES: DialogueInput[] = [
   },
   {
     id: 'd-night',
-    characterId: 'salome',
     start: 'n1',
     nodes: [
       say(
         'n1',
-        'salome',
-        'It’s too dark to walk the rest of the way without a lamp, dear. The road is full of holes, and the palms hide the stars.',
+        'narrator',
+        'The gate to Rivka’s courtyard is lost in the dark. The ground between is full of holes, the palms hide the stars, and you have no lamp. Back at the inn, a lamp burns in the window.',
         {
           choices: [
-            opt('rest', 'Could I rest here until morning?', 'n2', {
+            opt('rest', 'Go back to the inn and rest until first light.', 'n2', {
               effects: [
                 { type: 'setFlag', flag: 'stayed-night', value: true },
                 { type: 'setCounter', counter: 'hour', value: 6 },
@@ -431,7 +430,7 @@ export const JERICHO_DIALOGUES: DialogueInput[] = [
       say(
         'n2',
         'narrator',
-        'You sleep on a mat in the courtyard under the stars. At first light, you set off again.',
+        'You find your way back by the glow of the inn’s lamp and sleep on a mat in its courtyard under the stars. At first light, you set off again.',
       ),
     ],
   },
@@ -441,7 +440,16 @@ export const JERICHO_DIALOGUES: DialogueInput[] = [
     entries: [
       { when: flag('remedy-delivered'), node: 'after' },
       { when: flag('stayed-night'), node: 'dawn' },
-      { when: { type: 'counter', counter: 'hour', gte: 18 }, node: 'lamp' },
+      {
+        when: {
+          type: 'all',
+          of: [
+            { type: 'counter', counter: 'hour', gte: 18 },
+            { type: 'hasItem', item: 'lamp' },
+          ],
+        },
+        node: 'lamp',
+      },
     ],
     start: 'day',
     nodes: [

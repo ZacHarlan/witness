@@ -125,6 +125,14 @@ export class GameSession {
     this.store.setState((s) => ({ ...s, player: { x, y, facing } }));
   }
 
+  /** Record what the player can now see (silent; the "Go to…" list offers what has been seen). */
+  noteSighted(keys: readonly string[]): void {
+    const known = new Set(this.state.sighted);
+    const fresh = keys.filter((k) => !known.has(k));
+    if (fresh.length === 0) return;
+    this.store.setState((s) => ({ ...s, sighted: [...s.sighted, ...fresh] }));
+  }
+
   logDialogue(entry: DialogueLogEntry): void {
     this.store.setState((s) => ({
       ...s,

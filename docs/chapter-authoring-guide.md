@@ -121,6 +121,8 @@ Ten types exist, unioned in [src/domain/puzzles.ts](../src/domain/puzzles.ts) (t
 ## 8. Items, clues, choices, journal
 
 - Items exist because they matter to a decision or puzzle. Weights make packing and trim meaningful; `essential` items can't be left behind.
+- Every required quest objective says where to go: `goTo: ['person-or-object-or-exit']` (use `scene/id` if the id repeats in the chapter; `[]` for a step done by walking on, and optional steps may leave it out). The "Go to…" list shows what the player has seen or been pointed to, so the next step must be reachable from it. Use `knownWhen` on an entity or exit that the story has told the player about before they see it, and `greets: '<person>'` on a trigger that starts that person's conversation, so walking past does not start it (ZT-3).
+- Each deduction puzzle lists the `offered` clues: every evidence clue plus at most three plausible distractors, never the whole journal. The player never sees a reliability label before solving: give the clue a `learned` text for what the player found out, and write the explanation so it says which evidence was unreliable and why (ZT-3).
 - Clues state their `reliability` honestly (`reliable`, `uncertain`, `conflicting`, `unreliable`). Deliberately conflicting testimony makes investigation meaningful.
 - Choice definitions describe **consequences, not virtues**; `themes` are descriptive tags.
 - Journal entries are lists of labelled records, unlocked by effect or by `unlockWhen`.

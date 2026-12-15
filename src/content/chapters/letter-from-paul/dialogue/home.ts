@@ -99,7 +99,7 @@ export const HOME_DIALOGUES: DialogueInput[] = [
       say(
         'n10',
         'narrator',
-        'How to play: walk with the movement keys or the on-screen pad. When you’re near someone, use Talk/Examine. The “Go to…” list takes you straight to people and places. Your journal keeps everything you learn.',
+        'How to play: walk with the arrow keys or W A S D, or on a touch screen drag the floating stick. When you’re near someone, use Talk/Examine. The “Go to…” list walks you straight to the people, things and places you have seen or been told about. Your journal keeps everything you learn.',
         { kind: 'instruction' },
       ),
     ],

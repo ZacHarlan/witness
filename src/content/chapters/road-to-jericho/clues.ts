@@ -46,7 +46,11 @@ export const CLUES: ChapterInput['clues'] = [
     source: 'Tobiah',
     reliability: 'unreliable',
     reliabilityNote:
-      'Tobiah admitted he has only ever driven his cart on the main road. He has never walked the wadi.',
+      'Tobiah has only ever driven his cart on the main road and has never walked the wadi: his “fastest” is hearsay.',
+    learned: {
+      when: { type: 'flag', flag: 'tobiah-admitted' },
+      text: 'Tobiah admitted he has only ever driven his cart on the main road. He has never walked the wadi.',
+    },
     text: 'Tobiah insists the dry wadi is the fastest way down.',
   },
   {

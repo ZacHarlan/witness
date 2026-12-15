@@ -15,7 +15,7 @@ export const PUZZLES: ChapterInput['puzzles'] = [
     type: 'packing',
     title: 'Pack the Satchel',
     intro:
-      'Your satchel holds a load of 6. The remedy and Rivka’s linen must come. Everything else is a choice: what will you need on a hot road — and what might someone else need?',
+      'Your satchel holds a load of 6. The remedy and Rivka’s linen must come. Everything else is a choice: what is worth the weight on a long, hot road?',
     capacity: 6,
     choiceId: 'choice-packing',
     rules: [
@@ -176,6 +176,20 @@ export const PUZZLES: ChapterInput['puzzles'] = [
       },
     ],
     answer: 'ridge',
+    // What bears on the way down: the advice from Jerusalem and what you can see at the fork.
+    // Malik's caravan is a distractor (it takes the main road, but says nothing of this day).
+    offered: [
+      'clue-bend-watchers',
+      'clue-cistern',
+      'clue-wadi-dead-end',
+      'clue-caravan',
+      'clue-wadi-fastest',
+      'clue-map',
+      'clue-cairn',
+      'clue-mud-line',
+      'clue-clouds',
+      'clue-empty-road',
+    ],
     requiredEvidence: 2,
     evidence: [
       {
@@ -255,7 +269,7 @@ export const PUZZLES: ChapterInput['puzzles'] = [
       },
     ],
     explanation:
-      'The ridge path is longer, but it’s open — no hidden bend — and the cairns and cistern show shepherds keep it up. The wadi could flood after rain in the hills and ends at a drop. The bend is where robbers wait when the road is empty.',
+      'The ridge path is longer, but it’s open — no hidden bend — and the cairns and cistern show shepherds keep it up. The wadi could flood after rain in the hills and ends at a drop. The bend is where robbers wait when the road is empty. Tobiah’s “fastest” was only hearsay: he has never walked the wadi, so his word was weak evidence next to what you could see for yourself.',
     recordIds: ['rec-hist-floods', 'rec-hist-road-danger'],
     onSolved: [
       { type: 'setFlag', flag: 'route', value: 'ridge' },
@@ -395,6 +409,17 @@ export const PUZZLES: ChapterInput['puzzles'] = [
       },
     ],
     answer: 'menashe',
+    // The cloak itself, what Salome says, and the strip on the thornbush. Two things from the
+    // road (the cut purse, the broken jar) look as if they might matter and do not decide it.
+    offered: [
+      'clue-cloak-hem',
+      'clue-cloak-oil',
+      'clue-cloak-found',
+      'clue-blue-stripes',
+      'clue-torn-cloth',
+      'clue-broken-jar',
+      'clue-cut-purse',
+    ],
     requiredEvidence: 2,
     evidence: [
       {
@@ -455,7 +480,7 @@ export const PUZZLES: ChapterInput['puzzles'] = [
       },
     ],
     explanation:
-      'The robbers took Menashe’s cloak and, it seems, threw it away in the rocks as they went north — perhaps it was too easy to recognise. The torn hem, the oil, and where it was found all point the same way. You can’t be certain, but it is the best reading of the evidence, and Menashe can say for sure when he sees it.',
+      'The robbers took Menashe’s cloak and, it seems, threw it away in the rocks as they went north — perhaps it was too easy to recognise. The torn hem, the oil, and where it was found all point the same way. Salome’s “half the cloaks in Jericho” was true enough, but it says nothing about whose cloak this is: a reason to look closely, not evidence. You can’t be certain, but it is the best reading of the evidence, and Menashe can say for sure when he sees it.',
     recordIds: [],
     onSolved: [
       { type: 'setFlag', flag: 'cloak-identified', value: true },

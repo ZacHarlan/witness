@@ -79,6 +79,12 @@ const GameStateBaseSchema = z.object({
   clues: z.array(z.string()),
   puzzles: z.record(z.string(), PuzzleProgressSchema),
   visitedScenes: z.array(z.string()),
+  /**
+   * People, things and exits the player has seen (`scene/id`): within sight
+   * of the player at some moment. The "Go to…" list offers what has been seen
+   * (src/domain/sight.ts). Saves from before this field start with none seen.
+   */
+  sighted: z.array(z.string()).default([]),
   metCharacters: z.array(z.string()),
   conversations: z.array(z.string()),
   dialogueLog: z.array(DialogueLogEntrySchema).max(MAX_DIALOGUE_LOG),
@@ -149,6 +155,7 @@ export function createInitialState(seed: InitialStateSeed): GameState {
     clues: [],
     puzzles: {},
     visitedScenes: [],
+    sighted: [],
     metCharacters: [],
     conversations: [],
     dialogueLog: [],

@@ -153,6 +153,13 @@ export const DeductionPuzzleSchema = z.object({
     )
     .min(2),
   answer: z.string().min(1),
+  /**
+   * The clues the player may present (those they have found): the ones that
+   * bear on this question, and a few plausible distractors where the design
+   * wants them. The puzzle never lists the rest of what the player knows.
+   * Every `evidence` clue must be offered (chapter integrity).
+   */
+  offered: z.array(z.string().min(1)).min(1),
   evidence: z
     .array(
       z.object({

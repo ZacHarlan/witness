@@ -7,6 +7,7 @@ import {
   endDialogue,
   expectScene,
   goTo,
+  findAndGoTo,
   newGame,
   openApp,
   setFastSettings,
@@ -138,7 +139,8 @@ test('play A Journey to Bethlehem from a new profile to the chapter summary', as
   await choose(page, 'I’ll find the lamb.');
   await endDialogue(page);
   await goTo(page, 'Examine Hoofprints by the trough');
-  await goTo(page, 'Examine Thornbush at the top of the gully');
+  // The thornbush is out of sight from the trough: the prints lead toward the gully, so walk that way.
+  await findAndGoTo(page, 'Examine Thornbush at the top of the gully', ['ArrowRight']);
   await goTo(page, 'Examine The lamb’s mother');
   await choose(page, 'Decide now.');
   await endDialogue(page);

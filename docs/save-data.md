@@ -91,6 +91,7 @@ The `label` is denormalised, so the load menu can describe a save without loadin
 | `clues` | string[] | Discovered clue ids. |
 | `puzzles` | record of `PuzzleProgress` | Puzzle id → progress (below). |
 | `visitedScenes` | string[] | Scenes entered through `enterScene`. A new game starts with an empty list, so the start scene is recorded only if the player comes back to it through an exit. |
+| `sighted` | string[] | `scene/id` of every person, thing and exit the player has seen or been within sight of (ZT-3). It decides what the "Go to…" list offers. Added without a version bump: an older save starts with none, and the list re-fills as the player looks around. |
 | `metCharacters` | string[] | Characters met (`meetCharacter`, applied automatically when their dialogue starts). |
 | `conversations` | string[] | Dialogues that have ended at least once. |
 | `dialogueLog` | array of `DialogueLogEntry`, **max 400** (`MAX_DIALOGUE_LOG`) | Conversation history (nodes shown and choices picked). Older entries are dropped. Also drives `once` choices. |
@@ -123,14 +124,16 @@ The `label` is denormalised, so the load menu can describe a save without loadin
 
 | Trigger | Mechanism | Slot | Timing |
 |---|---|---|---|
-| Entering a scene | `GameSession.enterScene` publishes `SaveRequested {scene-change}` | `auto` | debounced (600 ms after the last request) |
-| A quest stage advances or a quest completes | `stepQuest` emits `SaveRequested {quest-progress}` | `auto` | debounced |
-| A puzzle is solved | `PuzzleController.complete` publishes `SaveRequested {puzzle}` | `auto` | debounced |
-| The chapter completes | `completeChapter` effect emits `SaveRequested {chapter-complete}` | `auto` | **immediately** (pending debounce cancelled) |
-| The page is hidden or closed | `GameScreen` calls `autosaver.flush()` on `pagehide` and `visibilitychange` | `auto` | a pending debounced write runs now |
-| Leaving the chapter | `GameRuntime.dispose()` → `Autosaver.dispose()` flushes | `auto` | a pending debounced write runs now |
+| Entering a scene | `GameSession.enterScene` publishes `SaveRequested {scene-change}` | `auto` / `replay` | debounced (600 ms after the last request) |
+| A quest stage advances or a quest completes | `stepQuest` emits `SaveRequested {quest-progress}` | `auto` / `replay` | debounced |
+| A puzzle is solved | `PuzzleController.complete` publishes `SaveRequested {puzzle}` | `auto` / `replay` | debounced |
+| The chapter completes | `completeChapter` effect emits `SaveRequested {chapter-complete}` | `auto` / `replay` | **immediately** (pending debounce cancelled) |
+| The page is hidden or closed | `GameScreen` calls `autosaver.flush()` on `pagehide` and `visibilitychange` | `auto` / `replay` | a pending debounced write runs now |
+| Leaving the chapter | `GameRuntime.dispose()` → `Autosaver.dispose()` flushes | `auto` / `replay` | a pending debounced write runs now |
 | Pause → "Save to slot N" | `GameRuntime.saveTo('manual-N')` | `manual-N` | immediately, with a toast |
-| Pause → "Save and quit to title" | flush, then `saveTo(runtime.slot)` | `auto`, or `replay` for a run started by "Try this moment again" | immediately |
+| Pause → "Save and quit to title" | flush, then `saveTo(runtime.slot)` | `auto` / `replay` | immediately |
+
+`auto` / `replay` is the run's own slot, `GameRuntime.slot` (the autosaver writes only that slot): `replay` for a run started by "Try this moment again" (§9), `auto` otherwise. A replay never writes the finished run's `auto` save.
 
 All writes go through `Autosaver.write(slot)`, which chains each write after the previous one, so writes never overlap, and then calls `SaveService.save()`. `SaveService.build()` fills the envelope from the current chapter and state. The `SaveRequested` reason `manual` exists in the event type, but the autosaver ignores it, and nothing in `src/` publishes it.
 

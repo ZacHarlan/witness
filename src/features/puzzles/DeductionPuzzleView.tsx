@@ -1,16 +1,15 @@
 import { useState } from 'react';
+import { evaluate } from '@/domain/conditions';
 import type { DeductionCheck, DeductionPuzzle } from '@/domain/puzzles';
 import { useStore } from '../common/hooks';
 import type { GameRuntimeLike } from '../game/types';
 
-const RELIABILITY: Record<string, string> = {
-  reliable: 'Reliable',
-  uncertain: 'Uncertain',
-  conflicting: 'Conflicts with other evidence',
-  unreliable: 'Questionable',
-};
-
-/** "Choose an answer, then present evidence" — weighing testimony, not guessing. */
+/**
+ * "Choose an answer, then present evidence" — weighing testimony, not guessing.
+ * It offers only the clues the puzzle lists (`offered`) that the player has
+ * found, with where each came from and what the player learned about it, but
+ * never a verdict on its reliability: that would give the answer away.
+ */
 export function DeductionPuzzleView({
   puzzle,
   runtime,
@@ -22,7 +21,9 @@ export function DeductionPuzzleView({
   const [answer, setAnswer] = useState<string | null>(null);
   const [presented, setPresented] = useState<string[]>([]);
   const [result, setResult] = useState<DeductionCheck | null>(null);
-  const clues = runtime.chapter.clues.filter((c) => state.clues.includes(c.id));
+  const clues = runtime.chapter.clues.filter(
+    (c) => puzzle.offered.includes(c.id) && state.clues.includes(c.id),
+  );
   const missing = puzzle.evidence.filter((e) => !state.clues.includes(e.clueId)).length;
 
   const toggle = (id: string) => {
@@ -69,15 +70,10 @@ export function DeductionPuzzleView({
               onChange={() => toggle(c.id)}
             />
             <span>
-              <strong>{c.title}</strong>{' '}
-              <span className="meta-note">
-                ({c.source} · {RELIABILITY[c.reliability]})
-              </span>
+              <strong>{c.title}</strong> <span className="meta-note">({c.source})</span>
               <br />
               {c.text}
-              {c.reliabilityNote && state.flags['tobiah-admitted'] ? (
-                <em> {c.reliabilityNote}</em>
-              ) : null}
+              {c.learned && evaluate(c.learned.when, state) ? <em> {c.learned.text}</em> : null}
             </span>
           </label>
         ))}

@@ -6,6 +6,7 @@ import {
   endDialogue,
   expectScene,
   goTo,
+  findAndGoTo,
   newGame,
   openApp,
   setFastSettings,
@@ -67,7 +68,8 @@ test('play A Letter from Paul from a new profile to the chapter summary', async 
   await goTo(page, 'Go to the street');
   await expectScene(page, 'A street in Colossae');
   await snap(page, 'lfp-02-street');
-  await goTo(page, 'Talk to Tatia the fuller');
+  // Tatia works the far end of the street: walk down it until she is in sight.
+  await findAndGoTo(page, 'Talk to Tatia the fuller', ['ArrowDown', 'ArrowRight', 'ArrowRight']);
   await choose(page, 'Will it rain today?');
   await choose(page, 'Goodbye, Tatia.');
   await endDialogue(page);
@@ -137,7 +139,8 @@ test('play A Letter from Paul from a new profile to the chapter summary', async 
   await snap(page, 'lfp-05-road');
 
   // Kallias runs when he sees you coming: work out where he went.
-  await goTo(page, 'Examine Kallias’s vat');
+  // The dye works are at the far west end of the road: walk that way until the vat is in sight.
+  await findAndGoTo(page, 'Examine Kallias’s vat', ['ArrowLeft'], 40);
   await endDialogue(page);
   await goTo(page, 'Examine Footprints by the vat');
   await goTo(page, 'Talk to Chrysis');

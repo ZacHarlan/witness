@@ -182,7 +182,7 @@ The routes are gated by the route puzzle, not by invisible walls. The bend and t
 | A cloak with a blue stripe (feature) | (1,6) | `d-cloak`: examine it (`clue-cloak-hem`, `clue-cloak-oil`), then think it through (`p-cloak`). A state trigger points it out once you have arrived. |
 | Menashe (npc) + sleeping mat | (5,7), (4,7) | Visible only after `tend-walk` or `tend-caravan`. `d-menashe-inn` |
 | Malik (npc) | (10,8) | Visible only after `tend-caravan`. `d-malik-inn` |
-| The dark road to Jericho (lamp marker) | (14,10) | **Night blocker.** Visible, and solid on the only gap, when hour ≥ 18 **and** no lamp **and** the player has not rested. Examining it starts `d-night`. |
+| The courtyard gate, in the dark (`night`) | (27,12) | **Night blocker (ZT-1).** Visible, and solid on the only gate into Rivka's courtyard, when hour ≥ 18 **and** no lamp **and** the player has not rested. Examining it starts `d-night` (narration: no lamp, back to the inn). Rivka's own interaction also refuses in the same case. |
 | The spring (sign) | (17,4) | Flavour message |
 | Rivka (npc) | (27,16) | `d-rivka`: delivery, then hands over to Yair |
 | Natan (npc) + mat | (29,17) | `d-natan`: before the remedy; then, while it steeps, a conversation about the road (a main-quest stage) that ends as Yair comes in |
@@ -201,7 +201,7 @@ The routes are gated by the route puzzle, not by invisible walls. The bend and t
 | Bend and wadi | Never open | Solid, examinable clue objects |
 | Exit to Jericho | `choice-traveler` recorded | `d-road-exit-blocked`: go back, or keep walking (= `hurry-on`) |
 | Cistern | Once only | "You've already filled your water skin here." |
-| Road to Rivka at night | Hour < 18, or a lamp, or has rested | The night blocker offers `d-night`, which lets the player rest |
+| Road to Rivka at night | Hour < 18, or a lamp, or has rested | The courtyard gate offers `d-night`, which lets the player rest at the inn |
 | Yair's story | Remedy delivered, and you have sat with Natan | "Go on in to Rivka first", then "Go and sit with the boy" |
 
 ## 4. People
@@ -514,7 +514,7 @@ Consequences show in the world as content looks (`Entity.looks`, `Chapter.player
 | Working at the inn to pay for Menashe's care | **+1** |
 | Resting at the inn (`d-night`) | set to **6** (first light) |
 
-**Night rule.** At hour **≥ 18**, a player with **no lamp** who has not rested finds the road to Rivka blocked by "The dark road to Jericho". Salome says it is too dark to walk without a lamp, and the player rests until first light. The quest outcome follows: `remedy-morning` if rested, `remedy-lamplight` if hour ≥ 18 (with a lamp), otherwise `remedy-on-time`.
+**Night rule.** At hour **≥ 18**, a player with **no lamp** who has not rested finds the gate to Rivka's courtyard blocked ("The courtyard gate, in the dark"; the only way in, so the player cannot walk round it). The narration says there is no lamp, and the player goes back to the inn and rests until first light. Rivka only speaks of a lamp (`d-rivka` node `lamp`, flag `remedy-lamplight`) when hour ≥ 18 **and** the player carries one, so no text claims a lamp the player does not have (ZT-1). The quest outcome follows: `remedy-morning` if rested, `remedy-lamplight` if hour ≥ 18 (with a lamp), otherwise `remedy-on-time`.
 
 Hours on arrival at Rivka, from headless runs:
 
@@ -620,7 +620,7 @@ Every record is AI-assisted (provenance is never changed). The owner, Zac Harlan
 **Tests.**
 
 - **Content rules** ([`tests/content/road-to-jericho.test.ts`](../../tests/content/road-to-jericho.test.ts)): integrity, reachability, the lazy registry, at least three puzzle types, a main quest and a side quest with alternate outcomes, no verse text in Scripture records and every retelling a paraphrase, all characters fictional and no Jesus character, no scoring language, no priest/Levite motive, approval only by a named human, only retrieved sources, a real choice at the traveler, the longer chapter's records still in review, Rivka's linen leaving room to choose, the cloak identifiable from the cloak itself, the new people fictional with story records, the new choices real ones.
-- **Headless playthroughs** ([`tests/integration/playthrough.test.ts`](../../tests/integration/playthrough.test.ts)): *thorough* (side quest, map, caravan, Malik pays, on time); *hurried* (walk past, tell Salome); *long* (tend and walk, work at the inn, night, rest, dawn); *send-help* (leave supplies, Salome sends Asher); *Eli* (the message, the bread, hurry on, and Eli finds Menashe); *an undelivered message*; *Rivka's linen* (cut a strip, the cloak returned to Menashe at the inn); *Miriam's greeting* (and a cloak kept for a man not yet found); leaving unprepared; the water rule; the gates (the satchel waits for the linen, Yair for Natan).
+- **Headless playthroughs** ([`tests/integration/playthrough.test.ts`](../../tests/integration/playthrough.test.ts)): *thorough* (side quest, map, caravan, Malik pays, on time); *hurried* (walk past, tell Salome); *long* (tend and walk, work at the inn, night, rest, dawn); *send-help* (leave supplies, Salome sends Asher); *Eli* (the message, the bread, hurry on, and Eli finds Menashe); *an undelivered message*; *Rivka's linen* (cut a strip, the cloak returned to Menashe at the inn); *Miriam's greeting* (and a cloak kept for a man not yet found); leaving unprepared; the water rule; the gates (the satchel waits for the linen, Yair for Natan); *after dark* (ZT-1: no lamp, tend and walk, arrive at sunset, the gate to Rivka is shut until the player has rested and nothing claims a lamp; with a lamp Rivka speaks of it). **No spoilers** ([`tests/content/no-spoilers.test.ts`](../../tests/content/no-spoilers.test.ts), [`tests/unit/application/go-to-list.test.ts`](../../tests/unit/application/go-to-list.test.ts), ZT-3): the "Go to…" list, deduction `offered` clues and `goTo` targets.
 - **Play time** ([`tests/integration/play-time.test.ts`](../../tests/integration/play-time.test.ts)): §11.
 - **Browser end to end** ([`e2e/chapter.spec.ts`](../../e2e/chapter.spec.ts)): new profile → conversation → quest → item → Rivka's linen → packing → save → reload → restore → route → Eli → sequence → decision → inn → the striped cloak → Rivka → Natan → Yair → Scripture Connection (paraphrase label) → reflection → summary (no score language).
 - **Puzzle variety** ([`tests/content/puzzle-variety.test.ts`](../../tests/content/puzzle-variety.test.ts)) and this document's own check ([`tests/content/chapter-docs.test.ts`](../../tests/content/chapter-docs.test.ts)).

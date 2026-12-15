@@ -194,6 +194,13 @@ export const EntitySchema = z.object({
   /** Prop sprite for non-character entities (see game/art/props.ts). */
   sprite: z.string().optional(),
   visibleWhen: ConditionSchema.optional(),
+  /**
+   * The "Go to…" list offers a person or thing only once the player has seen
+   * it or the story has pointed to it (src/application/world-model.ts). When
+   * this holds the player already knows of it, seen or not: someone they were
+   * told about by name, say.
+   */
+  knownWhen: ConditionSchema.optional(),
   solid: z.boolean().default(true),
   /** How a character is shown (e.g. an injured traveler lying in the shade). */
   pose: z.enum(POSES).default('stand'),
@@ -222,6 +229,8 @@ export const ExitSchema = z.object({
   h: z.number().int().positive().default(1),
   to: z.object({ scene: z.string().min(1), spawn: z.string().min(1) }),
   requires: ConditionSchema.optional(),
+  /** As `Entity.knownWhen`: the "Go to…" list offers this exit even if it has not been seen. */
+  knownWhen: ConditionSchema.optional(),
   /** Dialogue shown when blocked (preferred) … */
   blockedDialogue: z.string().optional(),
   /** … or a plain message. */
@@ -252,6 +261,14 @@ export const TriggerSchema = z
     when: ConditionSchema.optional(),
     /** Flag set after firing so each trigger fires once. */
     onceFlag: z.string().min(1),
+    /**
+     * The id of the person this trigger makes the player meet (an area
+     * beside them that starts their conversation). Walking past them on the
+     * way somewhere else — a "Go to…" walk or a tap to walk — does not fire
+     * it; stepping in by hand does, and so does choosing them from the list
+     * (arriving talks to them).
+     */
+    greets: z.string().min(1).optional(),
     effects: z.array(EffectSchema).min(1),
   })
   .refine((t) => t.area !== undefined || t.when !== undefined, {

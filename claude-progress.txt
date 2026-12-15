@@ -633,6 +633,21 @@ NEXT   : Confirm CI and "Deploy to GitHub Pages" pass on ZacHarlan/witness and t
          do with the old Lee repo (archive it, or replace its README with a pointer to ZacHarlan/witness).
 BLOCKED: none.
 
+----------------------------------------------------------------------------------------------------------------
+2026-12-13 · Claude Fable 5.2 (Noah) · ZT-3 no spoilers in Go to or the deduction puzzles; ZT-1 lamp bug
+DONE   : "Go to…" lists only what the player has seen (new GameState.sighted, saved, from src/domain/sight.ts: a window
+         of 8 tiles across and 6 down) or been pointed to (QuestObjective.goTo, required on required objectives;
+         Entity/Exit.knownWhen overrides); the walk resumes after a dialogue interrupts it and greeting triggers
+         (Trigger.greets) are skipped while auto-walking. Deduction puzzles carry `offered` (evidence plus at most 3
+         distractors, checked by chapter-integrity), the puzzle and the journal hide Reliable/Questionable until the
+         offering puzzles are solved (src/domain/clue-reliability.ts), Clue.learned gives the fact in words.
+         Chapter 1: packing intro reworded, new marker `ridge-descent`, how-to-play says the floating stick (all four
+         chapters). ZT-1: `night` blocker moved to Rivka's courtyard gate (27,12), d-night is narration, Rivka speaks
+         of a lamp only if one is carried, and Rivka's interaction refuses in the dark.
+TESTS  : Vitest 870 -> 916 (go-to-list, no-spoilers content, deduction UI + axe, controller walks, after-dark
+         playthroughs). Chapters 2-4: goTo authored, p-sky/p-lamb/p-whose/p-hiding given offered lists; no lamp or
+         reliability contradictions found (the Galilee lamp lines are gated by lamp-hung).
+NEXT   : A save made before this change starts with nothing sighted; it refills as the player looks around.
 -----------------------------------------------------------------------------------------------------------------
 2026-12-13 · Claude Code (claude-sonnet-5-5) · ZT-2: the ending leads with your story; next chapter and try again
 DONE   : Scripture Connection opens on the intro, the passage (Scripture text) and "Your journey and the story"; the

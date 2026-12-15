@@ -414,6 +414,15 @@
     "passes": true
   },
   {
+    "id": "no-spoilers-go-to-and-puzzles",
+    "category": "functional",
+    "description": "ZT-3: the Go to list offers only people, things and exits the player has seen (saved as sighted) or the story points to (objective goTo, content knownWhen), walks there then talks, examines or uses, skips greeting triggers on auto-walks and resumes after an interruption; deduction puzzles offer only their own clues (offered, at most 3 distractors, checked by integrity), show no reliability label before solving (learned text instead); chapter 1 packing intro and how-to-play text fixed. ZT-1: without a lamp after dark the courtyard gate keeps the player from Rivka until they rest, and no text claims a lamp not carried.",
+    "verification": "npx --no-install vitest run tests/content/no-spoilers.test.ts tests/unit/application/go-to-list.test.ts tests/ui/deduction-no-spoilers.test.tsx tests/integration/playthrough.test.ts",
+    "priority": 1,
+    "hermetic": true,
+    "passes": true
+  },
+  {
     "id": "ending-leads-with-your-story",
     "category": "functional",
     "description": "ZT-2: the chapter ending leads with the player's story. The Scripture Connection opens on the passage and 'Your journey and the story' with the rest in closed disclosures; the summary opens on journey, choices and consequences with the rest closed; a Next chapter button starts the following chapter by New game's path; each choice names the other options (no ranking) and 'Try this moment again' replays from a snapshot taken when it was put (save v3, own 'replay' slot, the finished save never overwritten); no score, rank or best ending.",

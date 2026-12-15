@@ -193,7 +193,7 @@ Evidence: `chapter.spec.ts` (save → reload → restore), `saves.spec.ts`, `sav
 #### US-14 Play with keyboard, touch or pointer ✅ Done
 *As a player on any device, I want to play with whatever input I have.*
 - **Given** a keyboard only, **then** I can move and talk (E), and remap keys in Settings.
-- **Given** a phone or tablet, **then** the on-screen pad, action button and "Go to…" list work.
+- **Given** a phone or tablet, **then** the floating stick, action button and "Go to…" list work.
 - **Given** the "Go to…" list, **then** it lists every person, object and exit, and walks me there (or jumps, with instant travel).
 
 Evidence: `smoke.spec.ts` (keyboard-only), `mobile.spec.ts` (touch on phone and tablet), `menus.test.tsx` (remapping), `game-ui.test.tsx` ("Go to…").

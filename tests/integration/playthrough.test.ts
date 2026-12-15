@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildChapterSummary } from '@/domain/chapter-summary';
 import { evaluate } from '@/domain/conditions';
+import { approachTiles, blockedFn, findPath } from '@/domain/navigation';
+import { parseLayout } from '@/domain/world';
 import { applyMeasure, initialLevels, type MeasuringPuzzle } from '@/domain/puzzles';
 import { createHarness, flush, Player, type Harness } from '../support/harness';
 
@@ -738,5 +740,88 @@ describe('Road to Jericho — full playthroughs', () => {
     await p.finish();
     expect(h.ui.getState().panel).toBe('scripture-connection');
     expect(h.state().quests['q-remedy']?.completedObjectives).toContain('keep-company');
+  });
+
+  describe('after dark (ZT-1): the lamp decides whether Rivka can be reached', () => {
+    /** Tend Menashe and walk him to the inn, then work for the innkeeper: it is past sunset on arrival. */
+    async function arriveAfterDark(packed: Record<string, number>, gives: string[]) {
+      const h = await createHarness();
+      const p = new Player(h);
+      await opening(p);
+      await askShimonAboutWater(p);
+      await collectLinen(p);
+      await packAndLeave(p, packed);
+      await forkAndRidge(p);
+      await investigate(p);
+      await p.interact('menashe-road');
+      await p.choose('tend-walk');
+      await p.choose('tunic');
+      for (const c of gives) await p.choose(c);
+      await p.finish();
+      expect(p.scene()).toBe('jericho');
+      await p.step(1, 10);
+      await p.advance();
+      await p.choose('work');
+      await p.finish();
+      expect(h.state().counters.hour).toBeGreaterThanOrEqual(18);
+      return { h, p };
+    }
+
+    it('without a lamp the gate to Rivka is shut until you have rested; nothing claims a lamp', async () => {
+      const { h, p } = await arriveAfterDark(
+        { remedy: 1, 'linen-bundle': 1, 'water-skin': 1, cloak: 1 },
+        ['give'],
+      );
+      expect(h.state().inventory.lamp).toBeUndefined();
+      // The gate is a solid blocker on the only way into Rivka's courtyard.
+      const gate = h.world.entities.find((e) => e.id === 'night');
+      expect(gate).toMatchObject({ x: 27, y: 12, solid: true });
+      const scene = h.chapter.scenes.find((s) => s.id === 'jericho');
+      if (!scene) throw new Error('no jericho');
+      const blocked = blockedFn(
+        parseLayout(scene),
+        h.world.entities.filter((e) => e.solid).map((e) => ({ x: e.x, y: e.y })),
+      );
+      const rivka = scene.entities.find((e) => e.id === 'rivka');
+      if (!rivka) throw new Error('no rivka');
+      const reach = () =>
+        findPath(
+          { x: 1, y: 10 },
+          approachTiles({ x: rivka.x, y: rivka.y }, true, blocked),
+          blocked,
+        );
+      expect(reach()).toBeNull();
+      // And if the game is asked to talk to her anyway, she does not answer.
+      await p.interact('rivka');
+      expect(h.state().flags['remedy-delivered']).toBeUndefined();
+      expect(h.state().flags['remedy-lamplight']).toBeUndefined();
+      expect(p.dialogueView).toBeNull();
+      // The way on is the gate: it offers a night's rest at the inn.
+      expect(h.controller.destinations().map((d) => d.id)).toContain('night');
+      await p.interact('night');
+      await p.choose('rest');
+      await p.finish();
+      expect(h.world.entities.some((e) => e.id === 'night')).toBe(false);
+      await p.interact('rivka');
+      expect(p.dialogueView?.nodeId).toBe('dawn');
+      await p.choose('man');
+      await p.finish();
+      expect(h.state().flags['remedy-lamplight']).toBeUndefined();
+      expect(h.state().flags['remedy-morning']).toBe(true);
+    });
+
+    it('with a lamp you may go on by lamplight, and Rivka speaks of it', async () => {
+      const { h, p } = await arriveAfterDark(
+        { remedy: 1, 'linen-bundle': 1, 'water-skin': 1, lamp: 1 },
+        [],
+      );
+      expect(h.state().inventory.lamp).toBe(1);
+      expect(h.world.entities.some((e) => e.id === 'night')).toBe(false);
+      await p.interact('rivka');
+      expect(p.dialogueView?.nodeId).toBe('lamp');
+      await p.choose('man');
+      await p.finish();
+      expect(h.state().flags['remedy-lamplight']).toBe(true);
+    });
   });
 });

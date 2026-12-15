@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { trustLabel } from '@/domain/characters';
+import { reliabilityRevealed } from '@/domain/clue-reliability';
+import { evaluate } from '@/domain/conditions';
 import {
   JOURNAL_CATEGORY_LABELS,
   unlockedByCategory,
@@ -102,10 +104,18 @@ export function JournalOverlay({ runtime }: { runtime: GameRuntimeLike }) {
                   <li key={c.id} className="clue">
                     <h3 className="clue__title">{c.title}</h3>
                     <p className="meta-note">
-                      From: {c.source} · {RELIABILITY[c.reliability]}
+                      From: {c.source}
+                      {reliabilityRevealed(c, chapter.puzzles, state)
+                        ? ` · ${RELIABILITY[c.reliability]}`
+                        : ''}
                     </p>
                     <p>{c.text}</p>
-                    {c.reliabilityNote && state.flags['tobiah-admitted'] && (
+                    {c.learned && evaluate(c.learned.when, state) && (
+                      <p>
+                        <em>{c.learned.text}</em>
+                      </p>
+                    )}
+                    {c.reliabilityNote && reliabilityRevealed(c, chapter.puzzles, state) && (
                       <p className="meta-note">{c.reliabilityNote}</p>
                     )}
                   </li>

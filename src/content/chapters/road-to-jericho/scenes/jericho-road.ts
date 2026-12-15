@@ -288,6 +288,25 @@ export const JERICHO_ROAD: ChapterInput['scenes'][number] = {
       16,
       'drag',
     ),
+    // Where the ridge path drops to the road: the way on for anyone using "Go to…".
+    {
+      id: 'ridge-descent',
+      kind: 'feature',
+      label: 'Where the ridge path drops to the road',
+      sprite: 'none',
+      x: 39,
+      y: 10,
+      solid: false,
+      interaction: {
+        verb: 'examine',
+        effects: [
+          {
+            type: 'showMessage',
+            text: 'The ridge path ends here and drops steeply to the road below the bend.',
+          },
+        ],
+      },
+    },
     {
       id: 'menashe-road',
       kind: 'npc',
@@ -389,6 +408,7 @@ export const JERICHO_ROAD: ChapterInput['scenes'][number] = {
     {
       id: 'eli',
       area: { x: 30, y: 3, w: 1, h: 3 },
+      greets: 'eli',
       onceFlag: 'eli-greeted',
       when: { type: 'not', condition: { type: 'conversationDone', dialogue: 'd-eli' } },
       effects: [{ type: 'startDialogue', dialogue: 'd-eli' }],

@@ -19,7 +19,19 @@ export const ClueSchema = z.object({
   source: z.string().min(1),
   /** Explicit about reliability instead of pretending certainty. */
   reliability: z.enum(['reliable', 'uncertain', 'conflicting', 'unreliable']),
+  /**
+   * Why it is or is not to be trusted, in the game's words. Shown with the
+   * reliability label only once the deduction puzzles that offer this clue
+   * are solved (src/domain/clue-reliability.ts), never before.
+   */
   reliabilityNote: z.string().optional(),
+  /**
+   * What the player has found out about where this came from, shown in
+   * italics under the clue once `when` holds: a plain fact they were told or
+   * saw ("he has only ever driven the main road"), never a verdict on how far
+   * to trust it.
+   */
+  learned: z.object({ when: ConditionSchema, text: z.string().min(1) }).optional(),
   recordIds: z.array(z.string()).default([]),
 });
 /** @public Domain-model type (chapter-authoring API). */
