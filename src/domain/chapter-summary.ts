@@ -12,7 +12,16 @@ import type { GameState } from './state/game-state';
 export interface ChapterSummaryView {
   chapterTitle: string;
   recap: string[];
-  choices: Array<{ prompt: string; chosen: string; consequence: string }>;
+  choices: Array<{
+    id: string;
+    prompt: string;
+    chosen: string;
+    consequence: string;
+    /** The labels of the other options there were at this moment, in the chapter's order. */
+    others: string[];
+    /** The game kept the moment this was put to the player, so it can be played again. */
+    canTryAgain: boolean;
+  }>;
   consequences: string[];
   relationships: Array<{ name: string; role: string; label: string }>;
   itemsRemaining: Array<{ name: string; quantity: number }>;
@@ -33,7 +42,16 @@ export function buildChapterSummary(chapter: Chapter, state: GameState): Chapter
     const made = state.choices.find((c) => c.choiceId === def.id);
     const option = made ? def.options.find((o) => o.id === made.optionId) : undefined;
     return option
-      ? [{ prompt: def.prompt, chosen: option.label, consequence: option.consequence }]
+      ? [
+          {
+            id: def.id,
+            prompt: def.prompt,
+            chosen: option.label,
+            consequence: option.consequence,
+            others: def.options.filter((o) => o.id !== option.id).map((o) => o.label),
+            canTryAgain: state.decisions[def.id] !== undefined,
+          },
+        ]
       : [];
   });
 

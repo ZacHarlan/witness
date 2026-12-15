@@ -2,6 +2,11 @@
 
 Witness follows [semantic versioning](https://semver.org/). Before 1.0, a minor version adds player-facing features and a patch fixes things. 1.0 comes when the owner has approved all the chapters' content. The version shows on the title screen (`package.json`).
 
+## Unreleased
+- The chapter ending leads with your story (ZT-2): the Scripture Connection opens on the passage and "Your journey and the story", and the summary on your journey, your choices and what followed; everything else stays in the page, closed, until you open it.
+- A "Next chapter" button on the summary starts the following chapter, the way New game does (teaser included).
+- Each choice in the summary names the other options there were (no ranking), and "Try this moment again" replays the chapter from that choice in its own save slot; your finished game is never overwritten. Save format version 3 (older saves load as before; their choices have no replay).
+
 ## 0.9.0 — 2026-10-01
 - Realistic people in the world: every character rebuilt on a MakeHuman body that matches their portrait, with simulated linen and wool clothes and a real gait (#23).
 - Art polish: sharper phone art, the lake sails' moon shadows, a portrait pass (skin texture, distinct veils, shaped hair) and the Laodicea dye works (#21).

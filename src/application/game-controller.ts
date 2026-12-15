@@ -5,7 +5,7 @@ import { musicOf } from '@/domain/music';
 import { weatherOf } from '@/domain/weather';
 import type { DomainEvent } from '@/domain/events';
 import { MOVEMENT_SPEEDS, type GameSettings } from '@/domain/settings';
-import type { GameState } from '@/domain/state/game-state';
+import type { DecisionResume, GameState } from '@/domain/state/game-state';
 import { inRect, parseLayout, tileAt, type TileGrid } from '@/domain/world';
 import type { TypedEventBus } from '@/shared/event-bus';
 import type { Logger } from '@/shared/logger';
@@ -84,6 +84,8 @@ export class GameController {
   private lastStoryState: GameState | null = null;
   private disposed = false;
   private chapterStarted = false;
+  /** A decision to put to the player again, once the place has loaded (replay). */
+  private pendingResume: DecisionResume | null = null;
   /** The last thing interacted with — where a discovery is shown in the world. */
   private lastInteracted: string | null = null;
 
@@ -118,6 +120,30 @@ export class GameController {
         { type: 'setFlag', flag: 'chapter:opened', value: true },
         ...session.chapter.opening,
       ]);
+    }
+    this.applyPendingResume();
+  }
+
+  /** Replaying from a choice: put it to the player again as soon as the world is up. */
+  resumeDecision(resume: DecisionResume): void {
+    this.pendingResume = resume;
+    if (this.world) this.applyPendingResume();
+  }
+
+  private applyPendingResume(): void {
+    const resume = this.pendingResume;
+    if (!resume) return;
+    this.pendingResume = null;
+    switch (resume.kind) {
+      case 'dialogue':
+        this.deps.dialogue.resumeAt(resume.dialogueId, resume.nodeId);
+        break;
+      case 'conversation':
+        this.deps.dialogue.start(resume.dialogueId);
+        break;
+      case 'puzzle':
+        this.deps.puzzles.open(resume.puzzleId);
+        break;
     }
   }
 

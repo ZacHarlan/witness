@@ -17,6 +17,8 @@ export interface GameRuntimeLike {
   puzzles: PuzzleController;
   controller: GameController;
   autosaver: { flush(): void };
+  /** The slot this run autosaves to ('replay' for a replayed run), never another run's. */
+  slot: SaveSlot;
   mountWorld(parent: HTMLElement): Promise<void>;
   /** Tear the world down (called when the viewport unmounts). */
   releaseWorld(): void;

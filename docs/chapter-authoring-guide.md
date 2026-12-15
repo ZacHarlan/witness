@@ -127,7 +127,12 @@ Ten types exist, unioned in [src/domain/puzzles.ts](../src/domain/puzzles.ts) (t
 
 ## 9. The ending contract
 
-Every chapter ends the same way (engine behaviour): a dialogue emits `openPanel: 'scripture-connection'` → the player reads the labelled passage, background and interpretations plus `comparisons` (conditional on what they did) → **Reflect** (optional text, stored only on the device) → the summary (`summary.recap`, `consequences`, `themes`, `scriptureRecordIds`, `historyRecordIds`, `reflectionPrompts`). The main quest's final objective should complete on the flag `seen:scripture-connection`. Nothing in the summary grades the player.
+Every chapter ends the same way (engine behaviour): a dialogue emits `openPanel: 'scripture-connection'` → the player reads the labelled passage, background and interpretations plus `comparisons` (conditional on what they did) → **Reflect** (optional text, stored only on the device) → the summary (`summary.recap`, `consequences`, `themes`, `scriptureRecordIds`, `historyRecordIds`, `reflectionPrompts`). The main quest's final objective should complete on the flag `seen:scripture-connection`. Nothing in the summary grades the player. What the engine does with it, so what a chapter must provide:
+
+- The **first section** of `scriptureConnection.sections` is the passage: it must hold the chapter's `scripture` record(s), which open with the intro and *Your journey and the story*; its other records (the paraphrase) and every later section are shown closed. Keep `comparisons` short and conditional.
+- Every `ChoiceDefinition` with more than one option has its other options' `label`s listed in the summary, so write labels that stand alone and neither rank nor judge. A choice with a single option is a recorded fact and lists none.
+- A choice can be tried again where the engine can keep the moment it was put: a dialogue node whose options `recordChoice` it, a conversation whose own lines record it, or the puzzle whose `choiceId` is it. Record a choice only where the player makes it; `tests/content/ending-contract.test.ts` fails for a multi-option choice that is never put to the player.
+- *Next chapter* needs nothing from the chapter: it follows the registry's chapter numbers.
 
 ## 10. Records, sources and approvals
 

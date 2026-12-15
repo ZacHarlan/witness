@@ -2,13 +2,11 @@ import { useState } from 'react';
 import { timeOfDayLabel } from '@/application/time-of-day';
 import { unseenCount } from '@/domain/journal';
 import { currentObjective } from '@/domain/quests';
-import { SAVE_SLOTS, type SaveSlot } from '@/domain/save';
+import { MANUAL_SLOTS } from '@/domain/save';
 import { useStore } from '../common/hooks';
 import { Modal } from '../common/Modal';
 import { useServices } from '../common/services';
 import type { GameRuntimeLike } from '../game/types';
-
-const MANUAL_SLOTS = SAVE_SLOTS.filter((s): s is Exclude<SaveSlot, 'auto'> => s !== 'auto');
 
 /** Pause at any time: the world stops, nothing is lost. */
 export function PauseMenu({
@@ -60,7 +58,7 @@ export function PauseMenu({
             onClick={async () => {
               setSaving(true);
               runtime.autosaver.flush();
-              await runtime.saveTo('auto');
+              await runtime.saveTo(runtime.slot);
               await applyUpdate();
             }}
           >
@@ -116,7 +114,7 @@ export function PauseMenu({
         className="button button--ghost"
         onClick={async () => {
           runtime.autosaver.flush();
-          await runtime.saveTo('auto');
+          await runtime.saveTo(runtime.slot);
           onQuit();
         }}
       >
