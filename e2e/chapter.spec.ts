@@ -102,7 +102,9 @@ async function playFromTheInnToTheSummary(
  *  Scripture references.
  */
 test('play The Road to Jericho from a new profile to the chapter summary', async ({ page }) => {
-  test.setTimeout(timeLimit(240_000));
+  // The whole chapter, then a replay of its second half: 5.2 minutes on a normal CI runner, so 8 minutes
+  // (the old limit) was lost the day the runners ran half again as slow. Generous, like the others.
+  test.setTimeout(timeLimit(420_000));
   await openApp(page);
   await setFastSettings(page);
   // The music, as the game exposes it (src/app/services.ts).
