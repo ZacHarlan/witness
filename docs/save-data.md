@@ -144,6 +144,8 @@ An IndexedDB write cannot be awaited while a tab closes, so a save made in the l
 - A successful `SaveService.save()` removes the entry, unless it was written after that save began (newer progress stays).
 - On the next start, the first `SaveService.list()` or `load()` replays every entry (`recoverPending`, once per service): it is migrated and validated like any save, then written to IndexedDB only if it is **newer** than the stored save (`savedAt`); an equal or older entry is discarded, so nothing is applied twice and a newer save is never overwritten.
 - Unreadable entries (bad JSON, wrong wrapper, corrupt save) are deleted; an entry from a newer game version is left alone; if the database cannot be read or written the entry stays for the next start.
+- An entry whose key is not its own save id (or whose id is not `profile:chapter:slot` of its contents) is deleted, never written to another record.
+- Known tiny window: replay compares with the stored save and then writes, with an `await` between. If a second open tab saved the same slot in that instant, an older entry could overwrite it. IndexedDB offers no compare-and-set here, and the entry is only replayed once at start, so the window is accepted.
 - Deleting a profile removes its journal entries first, so a pending save cannot bring it back.
 - A full or blocked `localStorage` is ignored: the journal then does nothing and saving behaves as before. It is not used when saves fall back to memory.
 

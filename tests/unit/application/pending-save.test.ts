@@ -107,6 +107,52 @@ describe('hard unload inside the debounce window (ZT-10)', () => {
     expect(storage.length).toBe(1);
   });
 
+  it('a flush while a write is running journals and queues a fresh write behind it', async () => {
+    vi.useFakeTimers();
+    const h = await createHarness();
+    const storage = new FakeStorage();
+    const repo = new MemorySaveRepository();
+    let release: () => void = () => undefined;
+    const put = vi.spyOn(repo, 'put').mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const saves = new SaveService(
+      repo,
+      clockAt('2026-09-24T12:00:00Z'),
+      logger,
+      new LocalStorageSaveJournal(() => storage),
+    );
+    const autosaver = new Autosaver(h.session, saves, 'p1', h.bus, () => undefined, 600);
+    h.bus.emit({ type: 'SaveRequested', reason: 'puzzle' });
+    await vi.advanceTimersByTimeAsync(650); // the 600 ms write is running and unfinished
+    expect(put).toHaveBeenCalledTimes(1);
+    autosaver.flush(); // nothing is waiting, but a write is in flight
+    expect(storage.length).toBe(1);
+    release();
+    await autosaver.settled();
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(storage.length).toBe(0);
+  });
+
+  it('dispose() journals what is waiting, as a flush does', async () => {
+    vi.useFakeTimers();
+    const h = await createHarness();
+    const storage = new FakeStorage();
+    const saves = new SaveService(
+      new MemorySaveRepository(),
+      clockAt('2026-09-24T12:00:00Z'),
+      logger,
+      new LocalStorageSaveJournal(() => storage),
+    );
+    const autosaver = new Autosaver(h.session, saves, 'p1', h.bus, () => undefined, 600);
+    h.bus.emit({ type: 'SaveRequested', reason: 'puzzle' });
+    autosaver.dispose();
+    expect(storage.length).toBe(1); // synchronously, before any write can finish
+  });
+
   it('does nothing when nothing is waiting (no needless journal entry or write)', async () => {
     const h = await createHarness();
     const storage = new FakeStorage();
@@ -276,6 +322,66 @@ describe('SaveService.recoverPending', () => {
     vi.spyOn(repo, 'put').mockRejectedValue(new Error('db full'));
     await service.recoverPending();
     expect(storage.length).toBe(1);
+  });
+
+  it('load() waits for the replay, so a journalled-only save is found', async () => {
+    const { service, id } = await setup('2026-09-24T12:30:00Z', null);
+    const loaded = await service.load(id);
+    if (!loaded.ok) throw new Error(loaded.message);
+    expect(loaded.save.state.flags['journalled']).toBe(true);
+  });
+
+  it('drops and never writes an entry whose key is not its own save id', async () => {
+    const { service, storage, repo, id } = await setup('2026-09-24T12:30:00Z', null);
+    const text = storage.getItem(JOURNAL_PREFIX + id) ?? '';
+    storage.removeItem(JOURNAL_PREFIX + id);
+    storage.setItem(`${JOURNAL_PREFIX}p1:some-other-save`, text);
+    await service.recoverPending();
+    expect(repo.records.size).toBe(0);
+    expect(storage.length).toBe(0);
+  });
+
+  it('drops an entry whose id does not match its profile, chapter and slot', async () => {
+    const { service, storage, repo, id } = await setup('2026-09-24T12:30:00Z', null);
+    const entry = JSON.parse(storage.getItem(JOURNAL_PREFIX + id) ?? '{}') as {
+      save: { id: string };
+    };
+    storage.removeItem(JOURNAL_PREFIX + id);
+    entry.save.id = 'p1:made-up';
+    storage.setItem(`${JOURNAL_PREFIX}p1:made-up`, JSON.stringify(entry));
+    await service.recoverPending();
+    expect(repo.records.size).toBe(0);
+    expect(storage.length).toBe(0);
+  });
+
+  it('drops a valid save in a wrapper of an unknown version without replaying it', async () => {
+    const { service, storage, repo, id } = await setup('2026-09-24T12:30:00Z', null);
+    const entry = JSON.parse(storage.getItem(JOURNAL_PREFIX + id) ?? '{}') as { v: number };
+    entry.v = 2;
+    storage.setItem(JOURNAL_PREFIX + id, JSON.stringify(entry));
+    await service.recoverPending();
+    expect(repo.records.size).toBe(0);
+    expect(storage.length).toBe(0);
+  });
+
+  it('drops an entry whose savedAt is not a date', async () => {
+    const { service, storage, repo, id } = await setup('2026-09-24T12:30:00Z', null);
+    const entry = JSON.parse(storage.getItem(JOURNAL_PREFIX + id) ?? '{}') as {
+      save: { savedAt: string };
+    };
+    entry.save.savedAt = 'not a date';
+    storage.setItem(JOURNAL_PREFIX + id, JSON.stringify(entry));
+    await service.recoverPending();
+    expect(repo.records.size).toBe(0);
+    expect(storage.length).toBe(0);
+  });
+
+  it('clearThrough treats an entry with an unreadable savedAt as junk and removes it', () => {
+    const storage = new FakeStorage();
+    const journal = new LocalStorageSaveJournal(() => storage);
+    storage.setItem(`${JOURNAL_PREFIX}a`, JSON.stringify({ v: 1, save: { savedAt: 'garbage' } }));
+    journal.clearThrough('a', '2026-09-24T12:00:00Z');
+    expect(storage.length).toBe(0);
   });
 
   it('is a no-op without a journal', async () => {

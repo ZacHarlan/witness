@@ -92,6 +92,13 @@ export class SaveService {
           if (parsed.error.kind !== 'unsupported-version') this.journal.remove(key);
           continue;
         }
+        const { save } = parsed;
+        // An entry is only ever written under its own save id; anything else is
+        // tampered with or damaged, and must not be written to another record.
+        if (key !== save.id || save.id !== saveId(save.profileId, save.chapterId, save.slot)) {
+          this.journal.remove(key);
+          continue;
+        }
         const stored = migrateSave(await this.repo.getRaw(parsed.save.id));
         const storedAt = stored.ok ? Date.parse(stored.save.savedAt) : Number.NEGATIVE_INFINITY;
         if (storedAt < Date.parse(parsed.save.savedAt)) await this.repo.put(parsed.save);
