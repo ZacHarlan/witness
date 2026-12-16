@@ -705,6 +705,7 @@ export class GameController {
             : view.speaker.kind === 'character'
               ? entityFor(view.speaker.id)
               : null,
+        ...(view.moment ? { moment: true } : {}),
       };
     }
     const key = JSON.stringify(conversation);

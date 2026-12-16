@@ -8,6 +8,8 @@
 
 :root {
   --text-scale: 1;
+  /* Grows the whole interface on a large, tall window (see "Large screens" below). */
+  --screen-scale: 1;
   --font-body: 'Alegreya', Georgia, 'Times New Roman', serif;
   --font-ui: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-heading: 'Alegreya', Georgia, serif;
@@ -38,7 +40,22 @@
   --radius: 12px;
   --gap: 1rem;
   color-scheme: light;
-  font-size: calc(100% * var(--text-scale));
+  font-size: calc(100% * var(--text-scale) * var(--screen-scale));
+}
+
+/* Large screens: on a big, tall window the interface (menus, the HUD, the
+   conversation) grows with it, so it is never smaller in proportion than on
+   a 1280×720 window. Phones, tablets and ordinary desktop windows keep 1.
+   The world's own zoom is chosen by the game (src/game/systems/camera.ts). */
+@media (min-width: 1600px) and (min-height: 1000px) {
+  :root {
+    --screen-scale: 1.25;
+  }
+}
+@media (min-width: 2200px) and (min-height: 1150px) {
+  :root {
+    --screen-scale: 1.4;
+  }
 }
 
 :root[data-font='hyperlegible'] {
@@ -2077,6 +2094,79 @@ thead .netting__clue .netting__num {
   .dialogue__header {
     margin-left: 4.6rem;
     min-height: 1.8rem;
+  }
+}
+
+/* A turning point (a line marked `moment`, such as the traveler decision):
+   the person it is about, larger than on any ordinary line, named under
+   their portrait, and the choice in larger type. */
+.dialogue--moment {
+  width: min(56rem, calc(100% - 1rem));
+  max-height: 74dvh;
+  border-width: 3px;
+}
+.dialogue--moment .dialogue__main {
+  max-height: calc(74dvh - 2rem);
+}
+.dialogue--moment .dialogue__portrait .portrait {
+  width: 168px;
+  height: 168px;
+}
+.dialogue--moment .dialogue__text {
+  font-size: 1.4rem;
+}
+.dialogue--moment .choice {
+  min-height: 54px;
+  font-size: 1.12em;
+}
+.dialogue__subject {
+  margin: 0.25rem 0 0;
+  text-align: center;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--ink);
+}
+@media (min-width: 1100px) and (min-height: 720px) {
+  .dialogue--moment .dialogue__portrait--grow .portrait {
+    width: 216px;
+    height: 216px;
+  }
+}
+/* Faces grow with the interface on large screens (--screen-scale). */
+@media (min-width: 1600px) and (min-height: 1000px) {
+  .dialogue__portrait--grow .portrait {
+    width: 190px;
+    height: 190px;
+  }
+  .dialogue--moment .dialogue__portrait--grow .portrait {
+    width: 270px;
+    height: 270px;
+  }
+}
+@media (min-width: 2200px) and (min-height: 1150px) {
+  .dialogue__portrait--grow .portrait {
+    width: 212px;
+    height: 212px;
+  }
+  .dialogue--moment .dialogue__portrait--grow .portrait {
+    width: 300px;
+    height: 300px;
+  }
+}
+@media (max-width: 640px) {
+  .dialogue--moment .dialogue__portrait {
+    top: -3.4rem;
+  }
+  .dialogue--moment .dialogue__portrait .portrait {
+    width: 84px;
+    height: 84px;
+  }
+  .dialogue--moment .dialogue__subject {
+    display: none;
+  }
+  .dialogue--moment .dialogue__header {
+    margin-left: 6.2rem;
   }
 }
 

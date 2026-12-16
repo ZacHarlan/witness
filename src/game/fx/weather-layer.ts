@@ -146,6 +146,18 @@ export class WeatherLayer {
     };
   }
 
+  /**
+   * Hold the weather still (a turning point of the story is put to the
+   * player) or let it move again: its particles stop where they are.
+   */
+  hold(held: boolean): void {
+    for (const o of this.objects)
+      if (o instanceof Phaser.GameObjects.Particles.ParticleEmitter) {
+        if (held) o.pause();
+        else o.resume();
+      }
+  }
+
   setWeather(weather: Weather): void {
     this.target = WEATHER_MIX[weather];
   }

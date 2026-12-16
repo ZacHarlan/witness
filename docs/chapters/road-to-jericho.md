@@ -422,22 +422,24 @@ flowchart TD
   DECIDE -- "tend-caravan: only if Malik is watching, needs water, +3 h, trust +2" --> CARE
   DECIDE -- "send-help: needs water or bread, +1 h" --> LEAVE
   DECIDE -- "hurry-on: +1 h, trust -1" --> HURRY
-  CARE[Wash the cut, uses 1 water skin] --> LINEN{"Linen strips packed?"}
+  CARE[Wash: the player washes the cut, uses 1 water skin] --> LINEN{"Bind: linen strips packed?"}
   LINEN -- yes --> BIND[Bind wounds with linen]
-  LINEN -- "no (choice-bandage)" --> HEM[Cut Rivka's linen, or tear your own tunic]
-  BIND --> OIL{"Oil?"}
+  LINEN -- "no: shown unavailable, with the reason (choice-bandage if Rivka's linen is carried)" --> HEM[Cut Rivka's linen, or tear your own tunic]
+  BIND --> OIL{"Soothe: oil packed?"}
   HEM --> OIL
   OIL -- yes --> SOOTHE[Soothe the cut with oil]
-  OIL -- no --> CLOAKQ{"Cloak packed?"}
+  OIL -- "no: shown unavailable, with the reason; leave it" --> CLOAKQ{"Cover: cloak packed?"}
   SOOTHE --> CLOAKQ
   CLOAKQ -- yes --> GIVE{"Give or keep it (choice-cloak)"}
-  CLOAKQ -- no --> CAREEND
-  GIVE --> CAREEND{Which tend option?}
-  CAREEND -- tend-walk --> INN([Jericho: arrive together at the inn])
-  CAREEND -- tend-caravan --> INN
+  CLOAKQ -- "no: shown unavailable, with the reason; move him into the shade" --> CAREEND
+  GIVE --> CAREEND{"Lift: which tend option?"}
+  CAREEND -- "tend-walk: help him up" --> INN([Jericho: arrive together at the inn])
+  CAREEND -- "tend-caravan: wait, Malik, lift him onto the donkey" --> INN
   LEAVE[Leave water and/or bread] --> EXIT([Take the exit to Jericho, +1 h])
   HURRY[You step back onto the road] --> EXIT
 ```
+
+The decision is the chapter's turning point (ZT-4): its line is marked `moment`, so Menashe's portrait and the options are shown larger than on an ordinary line and the world holds still on him (the camera comes closer on him; ambient life and weather pause) until the player chooses. Tending him, the player does each step (wash, bind, soothe, cover, lift) with what was packed; a step whose thing was left at home is shown unavailable with the reason, beside what can be done instead. The consequences of every option are exactly those of the told version: [`tests/integration/traveler-steps.test.ts`](../../tests/integration/traveler-steps.test.ts) plays every option with every packing against the earlier conversation ([`tests/fixtures/traveler-decision-before.ts`](../../tests/fixtures/traveler-decision-before.ts)) and compares the effects, in order, and the state after.
 
 Menashe's greeting depends on whether you met him: the dialogue controller chooses the entry node *before* recording the meeting, so a player who never spoke to him in the market hears the stranger's lines.
 

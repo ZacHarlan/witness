@@ -3,6 +3,18 @@ import { all, any, chose, flag, has, not, opt, say, solved, type DialogueInput }
 
 const trustAtLeast = (n: number) => ({ type: 'trust' as const, character: 'menashe', gte: n });
 const noWater = 'You have no water left to clean his wounds.';
+/**
+ * Soothing the cut, once it is bound: with the oil, if you packed it (as you
+ * always did when it was told, not played); otherwise the oil is shown,
+ * unavailable, beside going on without it.
+ */
+const SOOTHE = [
+  opt('soothe-oil', 'Pour a little of your olive oil on the cut.', 'oil', {
+    requires: has('oil'),
+    unavailableText: 'You didn’t pack any oil.',
+  }),
+  opt('soothe-none', 'Leave the cut as it is.', 'cloak-check', { when: not(has('oil')) }),
+];
 /** Menashe recognises the player only if they actually spoke in the market. */
 const MET_IN_MARKET = { type: 'conversationDone' as const, dialogue: 'd-menashe' };
 const HEARD_ELI = { type: 'clueFound' as const, clue: 'clue-eli-men' };
@@ -168,6 +180,8 @@ export const ROAD_DIALOGUES: DialogueInput[] = [
         'narrator',
         'The sun is high. You still have Rivka’s remedy to deliver, and a long way to go. What will you do?',
         {
+          // The decision the chapter is built around: Menashe, larger, and the world holds still.
+          moment: { expression: 'worried' },
           choices: [
             opt(
               'tend-walk',
@@ -226,13 +240,36 @@ export const ROAD_DIALOGUES: DialogueInput[] = [
       ),
 
       // ── Giving care (shared by both "tend" options) ────────────────────────
-      say('care', 'narrator', 'You kneel beside him and wash the cut with water from your skin.', {
-        branches: [
-          { when: has('linen'), next: 'linen' },
-          { when: has('linen-bundle'), next: 'bundle' },
-        ],
-        next: 'no-linen',
-      }),
+      // The player does each step (wash, bind, soothe, cover, lift) with what
+      // they packed. A step whose thing was left at home is shown, with the
+      // reason, beside what can be done instead. The consequences are the
+      // same as when these steps were told, not played (tests/integration/
+      // traveler-steps.test.ts compares them for every packing and option).
+      say(
+        'care',
+        'narrator',
+        'You kneel beside him. The cut on his forehead is caked with dust from the road.',
+        { choices: [opt('wash', 'Wash the cut with water from your skin.', 'bind')] },
+      ),
+      say(
+        'bind',
+        'narrator',
+        'The water runs pink, then clear. Now the cut and his swollen ankle need binding.',
+        {
+          choices: [
+            opt('bind-linen', 'Bind them with the linen strips you packed.', 'linen', {
+              requires: has('linen'),
+              unavailableText: 'You didn’t pack any linen strips.',
+            }),
+            opt('bind-satchel', 'Look in your satchel for something else to bind them.', 'bundle', {
+              when: all(not(has('linen')), has('linen-bundle')),
+            }),
+            opt('bind-tunic', 'Tear a strip from the hem of your own tunic.', 'no-linen', {
+              when: all(not(has('linen')), not(has('linen-bundle'))),
+            }),
+          ],
+        },
+      ),
       say(
         'bundle',
         'narrator',
@@ -255,47 +292,46 @@ export const ROAD_DIALOGUES: DialogueInput[] = [
       say(
         'bundle-cut',
         'narrator',
-        'You cut a long strip from one of the sheets and bind his forehead and his swollen ankle. Hadassah’s linen is every bit as good as she said.',
-        { branches: [{ when: has('oil'), next: 'oil' }], next: 'cloak-check' },
+        'You cut a long strip from one of the sheets and bind his forehead and his swollen ankle. Hadassah’s linen is every bit as good as she said. The cut is still raw.',
+        { choices: SOOTHE },
       ),
       say(
         'linen',
         'narrator',
-        'You bind his forehead and his swollen ankle with your linen strips.',
+        'You bind his forehead and his swollen ankle with your linen strips. The cut is still raw.',
         {
           effects: [
             { type: 'takeItem', item: 'linen' },
             { type: 'setFlag', flag: 'bound-wounds', value: true },
           ],
-          branches: [{ when: has('oil'), next: 'oil' }],
-          next: 'cloak-check',
+          choices: SOOTHE,
         },
       ),
       say(
         'no-linen',
         'narrator',
-        'You have no bandages, so you tear a strip from the hem of your own tunic. It will have to do.',
+        'You tear a strip from the hem of your own tunic and bind his forehead and his ankle. It will have to do. The cut is still raw.',
         {
           effects: [{ type: 'setFlag', flag: 'improvised-bandage', value: true }],
-          branches: [{ when: has('oil'), next: 'oil' }],
-          next: 'cloak-check',
+          choices: SOOTHE,
         },
       ),
       say(
         'oil',
         'narrator',
-        'You pour a little olive oil on the cut to soothe it, the way Aunt Miriam taught you.',
+        'You pour a little olive oil on the cut to soothe it, the way Aunt Miriam taught you. He’s shivering in the shade, even in the heat.',
         {
           effects: [
             { type: 'takeItem', item: 'oil' },
             { type: 'setFlag', flag: 'soothed-wounds', value: true },
           ],
-          next: 'cloak-check',
+          branches: [{ when: has('cloak'), next: 'cloak' }],
+          next: 'no-cloak',
         },
       ),
       say('cloak-check', 'narrator', 'He’s shivering in the shade, even in the heat.', {
         branches: [{ when: has('cloak'), next: 'cloak' }],
-        next: 'care-end',
+        next: 'no-cloak',
       }),
       say('cloak', 'narrator', 'You have your spare cloak in your satchel.', {
         choices: [
@@ -309,13 +345,32 @@ export const ROAD_DIALOGUES: DialogueInput[] = [
           opt('keep', 'Keep it for yourself.', 'care-end'),
         ],
       }),
+      say('no-cloak', 'narrator', 'He needs something to keep him warm.', {
+        choices: [
+          opt('cover-cloak', 'Cover him with your spare cloak.', 'care-end', {
+            requires: has('cloak'),
+            unavailableText: 'You didn’t pack a spare cloak.',
+          }),
+          opt(
+            'cover-shade',
+            'Move him out of the wind, into the warmest of the shade.',
+            'care-end',
+          ),
+        ],
+      }),
       say('cloak-given', 'menashe', 'Your own cloak? I… don’t know what to say.', {
         expression: 'surprised',
         next: 'care-end',
       }),
-      say('care-end', 'narrator', 'That’s the best you can do here.', {
-        branches: [{ when: chose('choice-traveler', 'tend-caravan'), next: 'wait' }],
-        next: 'walk',
+      say('care-end', 'narrator', 'That’s the best you can do here. Now he has to get up.', {
+        choices: [
+          opt('lift-walk', 'Help him to his feet and take his weight on your shoulder.', 'walk', {
+            when: not(chose('choice-traveler', 'tend-caravan')),
+          }),
+          opt('wait-caravan', 'Wait with him in the shade for Malik’s caravan.', 'wait', {
+            when: chose('choice-traveler', 'tend-caravan'),
+          }),
+        ],
       }),
       say(
         'walk',
@@ -347,6 +402,14 @@ export const ROAD_DIALOGUES: DialogueInput[] = [
         '…So I did. Up on the donkey with him, then — gently! We’ll all go down to the inn together.',
         {
           expression: 'glad',
+          choices: [opt('lift-donkey', 'Lift him up onto the donkey, gently.', 'malik3')],
+        },
+      ),
+      say(
+        'malik3',
+        'narrator',
+        'Together you lift Menashe onto the donkey’s back, his bound ankle held clear. The caravan moves off toward the inn.',
+        {
           effects: [
             { type: 'adjustTrust', character: 'malik', delta: 1 },
             { type: 'setFlag', flag: 'menashe-with-you', value: true },

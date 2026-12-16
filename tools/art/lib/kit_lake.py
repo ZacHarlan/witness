@@ -114,6 +114,11 @@ GALILEE_HOME_LOOKS = {
 }
 
 
+def B_(x, y, z=0.0):
+    """A map point in Blender (x east, y south -> -y), on the flat room floor."""
+    return Vector((x, -y, z))
+
+
 def is_lake(scene):
     """A lakeside or on-the-lake scene (water of the lake, or a boat's deck)."""
     kinds = set(scene.get("legend", {}).values())
@@ -1423,6 +1428,87 @@ class LakeKit(BoatsMixin, HousesMixin):
         return objs
 
     # ── a Galilee room by day and by lamplight ──────────────────────────────
+    def tile_column(self):
+        """Columns: in a Galilee room, rough basalt pillars carrying the roof
+        beams (a fisher's house is long and low, its roof on a row of stone
+        pillars, not on the walls alone); each is a stack of roughly squared
+        drums under a flat capital stone, cut away at the top with the roof
+        like the walls, and fades while the player stands behind it.
+        Elsewhere, as the Roman kit builds them."""
+        if not (getattr(self, "galilee", False) and self.style == "home"):
+            return super().tile_column()
+        rng = self.rng
+        stone = getattr(self, "wall_stone", None) or self.limestone
+        cut = getattr(self, "wall_cut", None) or stone
+        for x, y in self.map.tiles("column"):
+            name = f"pillar-{x}-{y}"
+            c = self.P(x + 0.5, y + 0.5)
+            objs = []
+            z = 0.0
+            # A footing stone, then drums, each a little out of true.
+            foot = common.box(f"{name}-foot", (0.62, 0.62, 0.14), c + Vector((0, 0, 0.07)), stone, None, bevel=0.04)
+            objs.append(foot)
+            z = 0.14
+            for k, hgt in enumerate((0.62, 0.58, 0.6)):
+                w = 0.44 + rng.random() * 0.05
+                off = Vector(((rng.random() - 0.5) * 0.03, (rng.random() - 0.5) * 0.03, z + hgt / 2))
+                drum = common.box(f"{name}-drum{k}", (w, w * (0.94 + rng.random() * 0.08), hgt - 0.015), c + off, stone, None, bevel=0.05)
+                drum.rotation_euler = (0, 0, (rng.random() - 0.5) * 0.12)
+                objs.append(drum)
+                z += hgt
+            cap = common.box(f"{name}-capital", (0.66, 0.58, 0.16), c + Vector((0, 0, z + 0.08)), stone, None, bevel=0.035)
+            objs.append(cap)
+            # The cut top: the roof beam it carries is cut away with the roof.
+            objs.append(common.box(f"{name}-cut", (0.6, 0.52, 0.01), c + Vector((0, 0, z + 0.165)), cut, None))
+            for o in objs:
+                common.bake_modifiers(o)
+                self._rand_attr(o)
+            self.sprite(name, y + 0.82, objs, [(x, y)], fade=True)
+
+    def _back_wall_life(self, back, rng):
+        """A Galilee room's back wall: two niches (a lamp in one, a bowl in
+        the other), pegs with coils of rope and a string of net floats, and a
+        board shelf of jugs over the oven's side of the room. No herbs: this
+        is a fisher's house, not a healer's."""
+        if not (getattr(self, "galilee", False) and self.style == "home"):
+            return super()._back_wall_life(back, rng)
+        y = back - 0.02
+        dark = M.plain("#2a2018", 0.9, 0.1)
+        clay = M.terracotta("#a8704c", 0.2)
+        for i, nx in enumerate((7.25, 12.9)):
+            self.to_ground(common.box(f"niche{i}", (0.5, 0.06, 0.4), B_(nx, y + 0.02, 1.3), dark, None))
+            self.to_ground(common.box(f"niche-sill{i}", (0.58, 0.12, 0.04), B_(nx, y + 0.05, 1.1), M.lime_plaster("#8c7a62", "sill-mud"), None))
+            if i == 0:
+                self._oil_lamp(f"niche-lamp{i}", B_(nx, y - 0.02, 1.14))
+            else:
+                b = self._lathe(f"niche-bowl{i}", [(0.0, 0.0), (0.05, 0.0), (0.09, 0.04), (0.1, 0.06)], B_(nx, y - 0.02, 1.12), clay, 18)
+                self.to_ground(b)
+        # A board shelf with jugs, toward the oven.
+        self.to_ground(common.box("shelf", (1.4, 0.18, 0.04), B_(14.6, y - 0.08, 1.62), self.wood, None))
+        for k in range(3):
+            jug = self._lathe(f"shelf-jug{k}", [(0.0, 0.0), (0.06, 0.0), (0.08, 0.06), (0.07, 0.14), (0.03, 0.2), (0.035, 0.23)], B_(14.1 + k * 0.42, y - 0.1, 1.64), clay, 18)
+            self.to_ground(jug)
+        # Pegs with coils of rope hanging from them.
+        rope = L.rope("#9c8660", "wall-rope")
+        peg = M.wood("#5e4a36", 3.0)
+        for k, px in enumerate((5.7, 6.25)):
+            self.to_ground(self._branch(f"rope-peg{k}", B_(px, y, 2.05), B_(px, y - 0.13, 2.03), 0.016, 0.013, peg, 5, bow=0.0))
+            for t in range(5):
+                r = 0.16 + t * 0.012
+                pts = [B_(px + math.sin(a) * r * 0.75, y - 0.1 - 0.02 * t, 2.0 - r + math.cos(a) * r) for a in [i / 16 * math.tau for i in range(17)]]
+                self.to_ground(self._lake_tube(f"rope-coil{k}-{t}", pts, 0.011, rope, seg=5))
+        # Net floats strung along the wall to dry.
+        floats = M.plain("#8a6a44", 0.85)
+        cord = L.rope("#8c7a58", "float-cord")
+        xa, xb = 13.6, 16.4
+        pts = [B_(xa + (xb - xa) * t / 10, y - 0.04, 2.2 - 0.12 * math.sin(math.pi * t / 10)) for t in range(11)]
+        self.to_ground(self._lake_tube("float-cord", pts, 0.007, cord, seg=5))
+        for k in range(9):
+            p = pts[0].lerp(pts[-1], (k + 0.5) / 9)
+            p.z = 2.2 - 0.12 * math.sin(math.pi * (k + 0.5) / 9) - 0.05
+            self.to_ground(self._ellipsoid(f"wall-float{k}", p, (0.045, 0.03, 0.035), floats, 10, 6))
+
+    # ── a Galilee room by day and by lamplight ──────────────────────────────
     def dress_home(self):
         """A fisher family's room: rushes on the floor as anywhere, and in
         Galilee basalt cobbles set in the beaten earth, a string of small
@@ -1455,7 +1541,7 @@ class LakeKit(BoatsMixin, HousesMixin):
         back = min((y for y in range(m.h) if any(m.kind(x, y) == "floor" for x in range(m.w))), default=2)
         # A cord along the back wall, small fish split and hung on it.
         cord_mat = L.rope("#8c7a58", "fish-cord")
-        xa, xb = 6.4, 9.6
+        xa, xb = 1.8, 5.0
         pts = [self.P(xa + (xb - xa) * t / 12, back + 0.06, 1.95 - 0.18 * math.sin(math.pi * t / 12)) for t in range(13)]
         self.to_ground(self._lake_tube("fish-cord", pts, 0.008, cord_mat, seg=5))
         for k in range(11):
@@ -1466,7 +1552,7 @@ class LakeKit(BoatsMixin, HousesMixin):
                 self.to_ground(o)
         # Oars leaning on the back wall.
         oar = M.wood("#8a6c4c", 3.0)
-        for k, x in enumerate((12.35, 12.75)):
+        for k, x in enumerate((11.35, 11.75)):
             a = self.P(x, back + 0.55, 0.02)
             b = self.P(x + 0.25, back + 0.08, 2.35)
             self.to_ground(self._oar(f"wall-oar{k}", b, a, oar, blade=0.6, r=0.026))

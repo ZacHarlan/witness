@@ -588,6 +588,23 @@ export class AmbientLife {
     if (!this.d.lowPower) this.stepSway();
   }
 
+  /**
+   * Hold everything still (a turning point of the story is put to the
+   * player) or let it move again: tweens and motes pause where they are; the
+   * caller stops calling update() meanwhile.
+   */
+  hold(held: boolean): void {
+    for (const t of this.tweens) {
+      if (held) t.pause();
+      else t.resume();
+    }
+    for (const o of this.objects)
+      if (o instanceof Phaser.GameObjects.Particles.ParticleEmitter) {
+        if (held) o.pause();
+        else o.resume();
+      }
+  }
+
   /** Drop the decorative extras (the device is struggling). */
   reduce(): void {
     this.flock?.birds.forEach((b) => b.destroy());

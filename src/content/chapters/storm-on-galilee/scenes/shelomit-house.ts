@@ -11,18 +11,21 @@ export const SHELOMIT_HOUSE: ChapterInput['scenes'][number] = {
   name: 'Grandmother Shelomit’s house',
   kind: 'indoor',
   description:
-    'A small fisher-family house in Capernaum. Nets hang by the wall, and Grandmother Shelomit sits mending one on a mat.',
+    'A long, low fisher-family house of black basalt in Capernaum, its roof on two rough stone pillars. Nets hang on the back wall, and Grandmother Shelomit sits mending one on a mat.',
+  // Not Aunt Miriam's room (Chapter 1): a longer, lower fisher's house of
+  // basalt, its roof carried on two rough basalt pillars, the door in the
+  // west end of the south wall, the oven in the far east corner.
   layout: [
-    '################',
-    '################',
-    '#NN.os....bb.jj#',
-    '#N.............#',
-    '#...mmm........#',
-    '#...mmm....tt.c#',
-    '#..........tt..#',
-    '#j.............#',
-    '#jb.........rr.#',
-    '#######DD#######',
+    '##################',
+    '##################',
+    '#jj.....NNN..s.o.#',
+    '#j...............#',
+    '#b....C....C.....#',
+    '#b.........mmm...#',
+    '#..........mmm...#',
+    '#...tt...........#',
+    '#...tt......rr..c#',
+    '##DD##############',
   ],
   legend: {
     '#': 'wall',
@@ -36,12 +39,13 @@ export const SHELOMIT_HOUSE: ChapterInput['scenes'][number] = {
     t: 'table',
     c: 'crate',
     r: 'bedroll',
+    C: 'column',
     D: 'door',
   },
   baseTile: 'floor',
   spawns: {
-    start: { x: 7, y: 6, facing: 'up' },
-    'from-shore': { x: 7, y: 8, facing: 'up' },
+    start: { x: 9, y: 6, facing: 'right' },
+    'from-shore': { x: 2, y: 8, facing: 'up' },
   },
   entities: [
     {
@@ -49,8 +53,8 @@ export const SHELOMIT_HOUSE: ChapterInput['scenes'][number] = {
       kind: 'npc',
       label: 'Grandmother Shelomit',
       characterId: 'shelomit',
-      x: 5,
-      y: 4,
+      x: 12,
+      y: 5,
       facing: 'down',
       pose: 'sit',
       visibleWhen: home,
@@ -61,8 +65,8 @@ export const SHELOMIT_HOUSE: ChapterInput['scenes'][number] = {
       kind: 'feature',
       label: 'The net Grandmother is mending',
       sprite: 'net-pile',
-      x: 4,
-      y: 5,
+      x: 11,
+      y: 6,
       solid: false,
       interaction: { verb: 'use', dialogue: 'd-mending' },
     },
@@ -71,8 +75,8 @@ export const SHELOMIT_HOUSE: ChapterInput['scenes'][number] = {
       kind: 'feature',
       label: 'Baskets of dried fish',
       sprite: 'none',
-      x: 10,
-      y: 2,
+      x: 1,
+      y: 4,
       interaction: {
         verb: 'examine',
         effects: [
@@ -88,7 +92,7 @@ export const SHELOMIT_HOUSE: ChapterInput['scenes'][number] = {
     {
       id: 'house-door',
       label: 'the shore',
-      x: 7,
+      x: 2,
       y: 9,
       w: 2,
       h: 1,

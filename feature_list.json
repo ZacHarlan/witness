@@ -430,5 +430,14 @@
     "priority": 2,
     "hermetic": true,
     "passes": true
+  },
+  {
+    "id": "traveler-decision-played-and-wide-screens",
+    "category": "functional",
+    "description": "ZT-4: Chapter 1's traveler decision is a turning point (dialogue `moment`): Menashe's portrait and the options are shown larger and the world holds still on him; tending him, the player performs each step (wash, bind, soothe, cover, lift) with what was packed, and an unpacked step is shown unavailable with the reason; every option's effects are unchanged (compared, in order, against a frozen copy of the earlier conversation for every packing). On windows of at least 1600x1000 rooms fill the height and the interface grows; phones, tablets and 1280x720 are unchanged. Chapter 2's opening house is its own room (18x10, basalt pillars), re-rendered.",
+    "verification": "npx --no-install vitest run tests/integration/traveler-steps.test.ts tests/ui/traveler-moment.test.tsx tests/unit/game/wide-screen.test.ts tests/content/opening-houses.test.ts tests/content/moments.test.ts tests/integration/playthrough.test.ts",
+    "priority": 2,
+    "hermetic": true,
+    "passes": true
   }
 ]

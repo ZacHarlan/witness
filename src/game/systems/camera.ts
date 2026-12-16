@@ -80,3 +80,41 @@ export function conversationCentre(
     : { x: player.x, y: player.y };
   return { x: mid.x, y: mid.y + viewHeight * boxFraction * 0.5 };
 }
+
+/**
+ * How much closer the view comes during a turning point of the story (the
+ * decision a chapter is built around), on top of the place's framing.
+ */
+export const MOMENT_ZOOM = 1.2;
+
+/**
+ * Where the camera should centre during a turning point: on the person it is
+ * about (not between you), pushed down so they sit above the larger box.
+ */
+export function momentCentre(partner: Vec, viewHeight: number, boxFraction: number): Vec {
+  return { x: partner.x, y: partner.y + viewHeight * boxFraction * 0.5 };
+}
+
+/**
+ * On a large landscape screen a room can be shorter than the view at the
+ * framing's zoom (which stops at 3.25, the art's resolution), leaving bars
+ * above and below it. Indoors the zoom is then raised until the room fills
+ * the height. Only large windows (at least 1600×1000 CSS px, the size at
+ * which the interface grows too: --screen-scale in app.css) are changed;
+ * phones, tablets (a 12.9" tablet in landscape is 1366×1024) and ordinary
+ * desktop windows keep the framing's zoom.
+ */
+export const FILL_MIN_WIDTH = 1600;
+export const FILL_MIN_HEIGHT = 1000;
+
+export function fillZoom(
+  zoom: number,
+  width: number,
+  height: number,
+  mapHeight: number,
+  indoor: boolean,
+): number {
+  if (!indoor || width < FILL_MIN_WIDTH || height < FILL_MIN_HEIGHT || height > width) return zoom;
+  if (mapHeight <= 0) return zoom;
+  return mapHeight * zoom < height ? height / mapHeight : zoom;
+}
