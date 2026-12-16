@@ -3,6 +3,7 @@
 Witness follows [semantic versioning](https://semver.org/). Before 1.0, a minor version adds player-facing features and a patch fixes things. 1.0 comes when the owner has approved all the chapters' content. The version shows on the title screen (`package.json`).
 
 ## Unreleased
+- Closing or leaving the tab right after something that saves (a choice, a solved puzzle, a quest step) no longer loses it: the latest save is also written synchronously to a small journal on pagehide and put back into the saves on the next start (ZT-10).
 - The "Go to…" list no longer gives the story away: it offers only people, things and exits you have seen or been pointed to, walks you there and then does what you would do, and a walk a conversation interrupts carries on (ZT-3).
 - Deduction puzzles show only the clues that bear on their question, with no Reliable/Questionable label before you solve them; the journal keeps the label back too (ZT-3).
 - Chapter 1: the packing puzzle no longer hints at the twist; the how-to-play text names the floating stick (ZT-3).
