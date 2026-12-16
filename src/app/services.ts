@@ -19,6 +19,7 @@ import { DisabledStudyGuide } from '@/infrastructure/ai/disabled-study-guide';
 import { LogAnalytics, NoopAnalytics } from '@/infrastructure/analytics/providers';
 import { SilentAudio, SynthAudio, type MusicReport } from '@/infrastructure/audio/synth-audio';
 import { createRepositories, type Repositories } from '@/infrastructure/persistence/indexeddb';
+import { LocalStorageSaveJournal } from '@/infrastructure/persistence/pending-save-journal';
 import { StaticScriptureProvider } from '@/infrastructure/scripture/scripture-provider';
 import { LocalOnlyAuth, LocalOnlySync } from '@/infrastructure/sync/local-only';
 import { createLogger, type Logger } from '@/shared/logger';
@@ -73,6 +74,8 @@ export async function createAppServices(
     createLogger({ level: config.isDev ? 'debug' : 'warn', echo: config.isDev });
   const clock: Clock = overrides.clock ?? { now: () => Date.now() };
   const repositories = overrides.repositories ?? (await createRepositories());
+  // Only worth journalling when saves really reach IndexedDB (not the memory fallback).
+  const journal = repositories.status.persistent ? new LocalStorageSaveJournal() : undefined;
   const notices = new Store<AppNotice>({
     captions: [],
     updateAvailable: false,
@@ -119,10 +122,10 @@ export async function createAppServices(
     logger,
     clock,
     repositories,
-    saves: overrides.saves ?? new SaveService(repositories.saves, clock, logger),
+    saves: overrides.saves ?? new SaveService(repositories.saves, clock, logger, journal),
     profiles:
       overrides.profiles ??
-      new ProfileService(repositories.profiles, repositories.saves, clock, logger),
+      new ProfileService(repositories.profiles, repositories.saves, clock, logger, journal),
     settings,
     analytics,
     audio,

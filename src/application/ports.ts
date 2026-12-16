@@ -26,6 +26,24 @@ export interface SaveRepository {
   deleteForProfile(profileId: string): Promise<void>;
 }
 
+/**
+ * A small synchronous journal for the one save that must survive a hard unload.
+ * An asynchronous database write cannot be awaited while a tab closes, so the
+ * latest save is also written here, synchronously, and replayed on next start.
+ * Every method degrades silently: storage that is full or unavailable only
+ * means the journal does nothing.
+ */
+export interface PendingSaveJournal {
+  /** Returns false when the entry could not be stored. Never throws. */
+  write(save: SaveGame): boolean;
+  /** Raw (unvalidated) journalled saves. Entries that are not even JSON are dropped. */
+  readAll(): { key: string; raw: unknown }[];
+  remove(key: string): void;
+  /** Removes the entry for `id` unless it is newer than `savedAt` (ISO). */
+  clearThrough(id: string, savedAt: string): void;
+  clearForProfile(profileId: string): void;
+}
+
 export interface ProfileRepository {
   listRaw(): Promise<unknown[]>;
   put(profile: PlayerProfile): Promise<void>;

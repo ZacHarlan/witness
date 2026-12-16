@@ -10,7 +10,7 @@ import {
 } from '@/domain/save';
 import type { GameState } from '@/domain/state/game-state';
 import type { Logger } from '@/shared/logger';
-import type { Clock, SaveRepository } from './ports';
+import type { Clock, PendingSaveJournal, SaveRepository } from './ports';
 
 /**
  * Local-first saving. Every read is migrated and validated (storage is never
@@ -45,11 +45,63 @@ export function saveId(profileId: string, chapterId: string, slot: SaveSlot): st
 const legacySaveId = (profileId: string, slot: SaveSlot): string => `${profileId}:${slot}`;
 
 export class SaveService {
+  private recovery: Promise<void> | null = null;
+
   constructor(
     private readonly repo: SaveRepository,
     private readonly clock: Clock,
     private readonly logger: Logger,
+    private readonly journal?: PendingSaveJournal,
   ) {}
+
+  /**
+   * Synchronously journal the save that is about to be written, so it survives
+   * a tab that closes before the asynchronous database write finishes.
+   */
+  journalPending(profileId: string, slot: SaveSlot, chapter: Chapter, state: GameState): void {
+    try {
+      this.journal?.write(this.build(profileId, slot, chapter, state));
+    } catch (error) {
+      this.logger.warn('Could not journal the pending save', error);
+    }
+  }
+
+  /**
+   * Replays journalled saves that never reached the database. Runs once per
+   * service (list and load wait for it). A journal entry older than or equal
+   * to the stored save is discarded; an unreadable one is dropped.
+   */
+  recoverPending(): Promise<void> {
+    this.recovery ??= this.replayJournal();
+    return this.recovery;
+  }
+
+  private async replayJournal(): Promise<void> {
+    if (!this.journal) return;
+    let entries: { key: string; raw: unknown }[];
+    try {
+      entries = this.journal.readAll();
+    } catch {
+      return;
+    }
+    for (const { key, raw } of entries) {
+      try {
+        const parsed = migrateSave(raw);
+        if (!parsed.ok) {
+          // A newer game's entry is left for that game; anything else is junk.
+          if (parsed.error.kind !== 'unsupported-version') this.journal.remove(key);
+          continue;
+        }
+        const stored = migrateSave(await this.repo.getRaw(parsed.save.id));
+        const storedAt = stored.ok ? Date.parse(stored.save.savedAt) : Number.NEGATIVE_INFINITY;
+        if (storedAt < Date.parse(parsed.save.savedAt)) await this.repo.put(parsed.save);
+        this.journal.remove(key);
+      } catch (error) {
+        // The database is not usable yet: keep the entry for the next start.
+        this.logger.warn('Could not replay a pending save', error);
+      }
+    }
+  }
 
   build(profileId: string, slot: SaveSlot, chapter: Chapter, state: GameState): SaveGame {
     const scene = chapter.scenes.find((s) => s.id === state.sceneId);
@@ -75,12 +127,14 @@ export class SaveService {
     chapter: Chapter,
     state: GameState,
   ): Promise<boolean> {
+    const save = this.build(profileId, slot, chapter, state);
     try {
-      await this.repo.put(this.build(profileId, slot, chapter, state));
+      await this.repo.put(save);
     } catch (error) {
       this.logger.error('Save failed', error);
       return false;
     }
+    this.journal?.clearThrough(save.id, save.savedAt);
     await this.removeLegacy(profileId, slot, chapter.id);
     return true;
   }
@@ -99,6 +153,7 @@ export class SaveService {
   }
 
   async list(profileId: string): Promise<{ saves: SaveSummary[]; unreadable: UnreadableSave[] }> {
+    await this.recoverPending();
     let raws: unknown[] = [];
     try {
       raws = await this.repo.listRaw(profileId);
@@ -134,6 +189,7 @@ export class SaveService {
   }
 
   async load(id: string): Promise<LoadResult> {
+    await this.recoverPending();
     let raw: unknown;
     try {
       raw = await this.repo.getRaw(id);

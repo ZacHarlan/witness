@@ -128,7 +128,7 @@ The `label` is denormalised, so the load menu can describe a save without loadin
 | A quest stage advances or a quest completes | `stepQuest` emits `SaveRequested {quest-progress}` | `auto` / `replay` | debounced |
 | A puzzle is solved | `PuzzleController.complete` publishes `SaveRequested {puzzle}` | `auto` / `replay` | debounced |
 | The chapter completes | `completeChapter` effect emits `SaveRequested {chapter-complete}` | `auto` / `replay` | **immediately** (pending debounce cancelled) |
-| The page is hidden or closed | `GameScreen` calls `autosaver.flush()` on `pagehide` and `visibilitychange` | `auto` / `replay` | a pending debounced write runs now |
+| The page is hidden or closed | `GameScreen` calls `autosaver.flush()` on `pagehide` and `visibilitychange` | `auto` / `replay` | journalled synchronously (below), and a pending debounced write runs now |
 | Leaving the chapter | `GameRuntime.dispose()` → `Autosaver.dispose()` flushes | `auto` / `replay` | a pending debounced write runs now |
 | Pause → "Save to slot N" | `GameRuntime.saveTo('manual-N')` | `manual-N` | immediately, with a toast |
 | Pause → "Save and quit to title" | flush, then `saveTo(runtime.slot)` | `auto` / `replay` | immediately |
@@ -136,6 +136,16 @@ The `label` is denormalised, so the load menu can describe a save without loadin
 `auto` / `replay` is the run's own slot, `GameRuntime.slot` (the autosaver writes only that slot): `replay` for a run started by "Try this moment again" (§9), `auto` otherwise. A replay never writes the finished run's `auto` save.
 
 All writes go through `Autosaver.write(slot)`, which chains each write after the previous one, so writes never overlap, and then calls `SaveService.save()`. `SaveService.build()` fills the envelope from the current chapter and state. The `SaveRequested` reason `manual` exists in the event type, but the autosaver ignores it, and nothing in `src/` publishes it.
+
+### The pending-save journal (hard unload)
+
+An IndexedDB write cannot be awaited while a tab closes, so a save made in the last 600 ms (or still running) could be lost. When `Autosaver.flush()` finds a debounced write waiting or a write still running, it first calls `SaveService.journalPending()`, which writes the current save envelope **synchronously** to `localStorage` under `witness-pending-save:<save id>` (`{ "v": 1, "save": <SaveGame> }`, `infrastructure/persistence/pending-save-journal.ts`, behind the `PendingSaveJournal` port), then lets the normal write go ahead.
+
+- A successful `SaveService.save()` removes the entry, unless it was written after that save began (newer progress stays).
+- On the next start, the first `SaveService.list()` or `load()` replays every entry (`recoverPending`, once per service): it is migrated and validated like any save, then written to IndexedDB only if it is **newer** than the stored save (`savedAt`); an equal or older entry is discarded, so nothing is applied twice and a newer save is never overwritten.
+- Unreadable entries (bad JSON, wrong wrapper, corrupt save) are deleted; an entry from a newer game version is left alone; if the database cannot be read or written the entry stays for the next start.
+- Deleting a profile removes its journal entries first, so a pending save cannot bring it back.
+- A full or blocked `localStorage` is ignored: the journal then does nothing and saving behaves as before. It is not used when saves fall back to memory.
 
 ## 6. Failure handling and player-facing messages
 
