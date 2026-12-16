@@ -118,3 +118,22 @@ export function fillZoom(
   if (mapHeight <= 0) return zoom;
   return mapHeight * zoom < height ? height / mapHeight : zoom;
 }
+
+/**
+ * The camera's bounds for a map in a view (world units): a map smaller than
+ * the view is centred in it (equal bars either side, or above and below),
+ * a larger one is scrolled within its own edges.
+ */
+export function cameraBounds(
+  mapWidth: number,
+  mapHeight: number,
+  viewWidth: number,
+  viewHeight: number,
+): { x: number; y: number; width: number; height: number } {
+  return {
+    x: mapWidth < viewWidth ? (mapWidth - viewWidth) / 2 : 0,
+    y: mapHeight < viewHeight ? (mapHeight - viewHeight) / 2 : 0,
+    width: Math.max(mapWidth, viewWidth),
+    height: Math.max(mapHeight, viewHeight),
+  };
+}

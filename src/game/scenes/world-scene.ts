@@ -50,6 +50,7 @@ import { paintScene, type CanopyPiece } from '../art/scene-painter';
 import type { LightSpot } from '../art/site';
 import {
   conversationCentre,
+  cameraBounds,
   fillZoom,
   MOMENT_ZOOM,
   momentCentre,
@@ -980,9 +981,8 @@ export class WorldScene extends Phaser.Scene {
     const viewW = w / cam.zoom;
     const viewH = h / cam.zoom;
     // Centre small maps instead of pinning them to the corner.
-    const bx = mapW < viewW ? (mapW - viewW) / 2 : 0;
-    const by = mapH < viewH ? (mapH - viewH) / 2 : 0;
-    cam.setBounds(bx, by, Math.max(mapW, viewW), Math.max(mapH, viewH));
+    const b = cameraBounds(mapW, mapH, viewW, viewH);
+    cam.setBounds(b.x, b.y, b.width, b.height);
     // Screen-space layers are sized in world units to cover the view at this zoom.
     this.light?.setPosition(w / 2, h / 2).setDisplaySize(viewW * 1.1 + 4, viewH * 1.1 + 4);
     this.flashOverlay?.setPosition(w / 2, h / 2).setDisplaySize(viewW * 1.1 + 4, viewH * 1.1 + 4);

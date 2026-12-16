@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cameraBounds,
   FILL_MIN_HEIGHT,
   FILL_MIN_WIDTH,
   fillZoom,
@@ -91,6 +92,55 @@ describe('where the fill starts (1600×1000 CSS px, landscape, indoors)', () => 
     expect(fills(2560, 1200, false)).toBe(false);
     expect(fills(1600, 1000, false)).toBe(false);
     expect(fills(2560, 1200, true)).toBe(true);
+  });
+});
+
+/**
+ * Where a room lands on screen (CSS px) at a window size: the zoom the scene
+ * uses (zoomFor, then fillZoom) and the camera bounds that centre a small map.
+ * The camera centres on the player, then is held inside the bounds.
+ */
+function sceneOnScreen(w: number, h: number, mapW: number, mapH: number) {
+  const zoom = fillZoom(zoomFor(w, h, 'close'), w, h, mapH, true);
+  const viewW = w / zoom;
+  const viewH = h / zoom;
+  const b = cameraBounds(mapW, mapH, viewW, viewH);
+  // Whatever the player's position, the view's left/top edge is clamped into the bounds.
+  const left = (x: number) => Math.min(Math.max(x - viewW / 2, b.x), b.x + b.width - viewW);
+  const top = (y: number) => Math.min(Math.max(y - viewH / 2, b.y), b.y + b.height - viewH);
+  return [0, mapW / 2, mapW].map((px) => {
+    const vx = left(px);
+    const vy = top(mapH / 2);
+    const x0 = Math.max(0, (0 - vx) * zoom);
+    const x1 = Math.min(w, (mapW - vx) * zoom);
+    const y0 = Math.max(0, (0 - vy) * zoom);
+    const y1 = Math.min(h, (mapH - vy) * zoom);
+    return { left: x0, right: w - x1, top: y0, bottom: h - y1, height: y1 - y0 };
+  });
+}
+
+describe('on a large window the room fills the height, centred', () => {
+  const ROOMS = { miriam: [16 * 32, 11 * 32], shelomit: [18 * 32, 10 * 32] } as const;
+  for (const [w, h] of [
+    [2560, 1200],
+    [1920, 1080],
+    [2200, 1150],
+    [2560, 1440],
+    [1600, 1000],
+  ] as const)
+    for (const [name, [mapW, mapH]] of Object.entries(ROOMS))
+      it(`${name} at ${w}×${h}`, () => {
+        for (const s of sceneOnScreen(w, h, mapW, mapH)) {
+          expect(s.height / h).toBeGreaterThanOrEqual(0.99);
+          expect(s.top).toBeLessThanOrEqual(1);
+          expect(s.bottom).toBeLessThanOrEqual(1);
+          expect(Math.abs(s.left - s.right)).toBeLessThanOrEqual(2);
+        }
+      });
+
+  it('a map wider or taller than the view scrolls within its own edges (no bars)', () => {
+    expect(cameraBounds(1536, 1024, 427, 240)).toEqual({ x: 0, y: 0, width: 1536, height: 1024 });
+    expect(cameraBounds(512, 352, 751, 352)).toEqual({ x: -119.5, y: 0, width: 751, height: 352 });
   });
 });
 
