@@ -255,3 +255,35 @@ export async function packBag(page: Page, things: readonly string[]): Promise<vo
   await choose(page, 'That’s everything. Tie the bag shut.');
   await endDialogue(page);
 }
+
+/**
+ * Tend the injured traveler (Chapter 1) step by step, as a player does since
+ * ZT-4: wash, bind, soothe, cover and lift with whatever was packed, cutting
+ * Rivka's linen if there is nothing else and giving the cloak if it was packed.
+ * Stops at any other choice and when the conversation ends.
+ */
+export async function careForMenashe(page: Page): Promise<void> {
+  const steps = [
+    'Wash the cut with water from your skin.',
+    'Bind them with the linen strips you packed.',
+    'Look in your satchel for something else to bind them.',
+    'Tear a strip from the hem of your own tunic.',
+    'Cut a strip from Rivka’s linen.',
+    'Pour a little of your olive oil on the cut.',
+    'Leave the cut as it is.',
+    'Give him your cloak.',
+    'Move him out of the wind, into the warmest of the shade.',
+    'Help him to his feet and take his weight on your shoulder.',
+    'Wait with him in the shade for Malik’s caravan.',
+    'Lift him up onto the donkey, gently.',
+  ];
+  for (let i = 0; i < 20; i++) {
+    await continueDialogue(page);
+    const open = dialogueBox(page).locator('.choice:not(.choice--unavailable)');
+    if ((await open.count()) === 0) return;
+    const texts = await open.locator('.choice__text').allTextContents();
+    const at = texts.findIndex((t) => steps.includes(t.trim()));
+    if (at < 0) return;
+    await open.nth(at).click();
+  }
+}

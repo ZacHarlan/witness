@@ -50,6 +50,9 @@ import { paintScene, type CanopyPiece } from '../art/scene-painter';
 import type { LightSpot } from '../art/site';
 import {
   conversationCentre,
+  fillZoom,
+  MOMENT_ZOOM,
+  momentCentre,
   framingFor,
   stepLookAhead,
   zoomFor,
@@ -217,6 +220,12 @@ export class WorldScene extends Phaser.Scene {
   private generation = 0;
   private lookAhead: Vec = { x: 0, y: 0 };
   private cameraCentre: Vec | null = null;
+  /** The camera's zoom for the place and screen, before a turning point brings it closer. */
+  private zoomBase = 1;
+  /** 1, or easing toward MOMENT_ZOOM while a turning point is put to the player. */
+  private momentScale = 1;
+  /** Ambient life and weather are held still (a turning point is put to the player). */
+  private held = false;
   /** Automatic quality: effects are simplified step by step if frames stay slow. */
   private quality: QualityState = INITIAL_QUALITY;
   private gpu: RendererInfo = { webgl: false, software: true };
@@ -399,6 +408,11 @@ export class WorldScene extends Phaser.Scene {
     this.buildWeather(model);
     this.buildLight();
     this.buildAmbient();
+    if (this.held) {
+      // Rebuilt during a turning point (new light): the new life holds still too.
+      this.ambient?.hold(true);
+      this.weather?.hold(true);
+    }
     this.applyPostFx();
     this.fitCamera();
     this.updateCamera(1);
@@ -653,6 +667,18 @@ export class WorldScene extends Phaser.Scene {
     this.conversation = conversation;
     this.actors?.setConversation(conversation, this.time.now);
     if (conversation?.with) this.actors?.faceNow(conversation.with, this.mover());
+    this.hold(conversation?.moment === true);
+  }
+
+  /** The world holds still on a turning point of the story, and moves again after it. */
+  private hold(held: boolean): void {
+    if (held === this.held) return;
+    this.held = held;
+    this.ambient?.hold(held);
+    this.weather?.hold(held);
+    // Diagnostics and tests: a turning point is being shown.
+    if (held) this.game.canvas.dataset.moment = 'true';
+    else delete this.game.canvas.dataset.moment;
   }
 
   emphasize(emphasis: WorldEmphasis): void {
@@ -738,12 +764,12 @@ export class WorldScene extends Phaser.Scene {
 
     this.actors?.update(time, this.mover());
     this.updateFocus();
-    this.ambient?.update(dt);
+    if (!this.held) this.ambient?.update(dt);
     this.feedback?.update(dt, this.player);
     if (!this.reducedMotion) this.lookAhead = stepLookAhead(this.lookAhead, dir, dt);
     this.updateCamera(dt);
     // Weather eases in wall-clock time (a storm takes as long on a slow device).
-    this.updateWeather(Math.min(this.game.loop.rawDelta, 250) / 1000, time);
+    if (!this.held) this.updateWeather(Math.min(this.game.loop.rawDelta, 250) / 1000, time);
     if (this.lampGlow?.visible && !this.reducedMotion) {
       const t = time / 1000;
       const flicker = 1 + Math.sin(t * 7) * 0.03 + Math.sin(t * 13) * 0.02;
@@ -890,8 +916,19 @@ export class WorldScene extends Phaser.Scene {
     const py = this.player.y * TILE;
     let target: Vec;
     const c = this.conversation;
-    if (c) {
-      const partner = c.with ? this.anchorFor(c.with) : null;
+    // A turning point brings the view closer (eased; at once with reduced motion).
+    const scale = c?.moment ? MOMENT_ZOOM : 1;
+    if (scale !== this.momentScale) {
+      const ease = this.reducedMotion || dt >= 1 ? 1 : 1 - Math.exp(-dt * 2.5);
+      this.momentScale += (scale - this.momentScale) * ease;
+      if (Math.abs(scale - this.momentScale) < 0.002) this.momentScale = scale;
+      cam.setZoom(this.zoomBase * this.momentScale);
+    }
+    const partner = c?.with ? this.anchorFor(c.with) : null;
+    if (c?.moment && partner) {
+      // The larger box covers about half the screen: he sits in the half above it.
+      target = momentCentre({ x: partner.x, y: partner.y - 20 }, cam.height / cam.zoom, 0.45);
+    } else if (c) {
       // The dialogue box covers roughly the bottom third (more on small screens).
       const box = this.opts.viewport.cssHeight < 700 ? 0.42 : 0.34;
       target = conversationCentre(
@@ -927,10 +964,19 @@ export class WorldScene extends Phaser.Scene {
     const vp = this.opts.viewport;
     const w = this.scale.width;
     const h = this.scale.height;
-    // Framing is chosen for the CSS size; the zoom maps world units to canvas pixels.
-    cam.setZoom(zoomFor(vp.cssWidth, vp.cssHeight, this.framing()) * vp.ratio);
     const mapW = model.grid.width * TILE;
     const mapH = model.grid.height * TILE;
+    // Framing is chosen for the CSS size; the zoom maps world units to canvas pixels.
+    // On a large landscape screen a room is raised to fill the height (fillZoom).
+    const zoom = fillZoom(
+      zoomFor(vp.cssWidth, vp.cssHeight, this.framing()),
+      vp.cssWidth,
+      vp.cssHeight,
+      mapH,
+      model.kind === 'indoor',
+    );
+    this.zoomBase = zoom * vp.ratio;
+    cam.setZoom(this.zoomBase * this.momentScale);
     const viewW = w / cam.zoom;
     const viewH = h / cam.zoom;
     // Centre small maps instead of pinning them to the corner.

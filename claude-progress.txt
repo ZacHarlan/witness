@@ -665,3 +665,21 @@ TESTS  : Vitest 870 -> 905 (unit 808 + ui 97). New: decisions, save-migrations (
 NEXT   : After merge, rebase-sensitive files (this file, feature_list.json, CHANGELOG.md "Unreleased") may conflict with
          ZT-3 and ZT-4. Optional: a "Replay" label on the chapter card's Continue when the replay slot is newest.
 BLOCKED: none.
+-----------------------------------------------------------------------------------------------------------------
+2026-12-15 · Claude Code (claude-opus-5-5) · ZT-4: the traveler decision is played; the game fills a wide screen
+DONE   : Dialogue nodes may carry `moment: { expression }` (src/domain/dialogue.ts): the view gets `moment` (the
+         conversation's character and face), the box is `dialogue--moment` (larger portrait named underneath, larger
+         text and options), and WorldConversation.moment makes the world scene come closer on him and hold ambient
+         life and weather still. Chapter 1 `decide` is the first moment. Tending Menashe is now steps the player
+         chooses (wash, bind, soothe, cover, lift; Malik's donkey on the caravan path); a step whose thing was not
+         packed is shown unavailable with the reason. Effects of every option are unchanged: proved against a frozen
+         copy of the old conversation (tests/fixtures/traveler-decision-before.ts). Wide screens: fillZoom raises an
+         indoor zoom to fill the height on windows of at least 1600x1000 CSS px, and --screen-scale grows the
+         interface there (1.25, 1.4 at 2200x1150); smaller windows, phones and tablets unchanged. Chapter 2:
+         Grandmother Shelomit's house rebuilt as an 18x10 room on two basalt pillars (layout, LakeKit column and
+         back wall, art:data, Blender re-render of public/art/shelomit-house).
+TESTS  : Vitest 961 -> 976 (traveler-steps: >2000 option x packing comparisons; traveler-moment UI + axe;
+         wide-screen camera; opening-houses). e2e: traveler-moment.spec.ts, wide-screen.spec.ts; review-only specs use
+         careForMenashe.
+NEXT   : When a second turning point is authored, mark its node `moment` and add its subject's expression portrait.
+BLOCKED: none.

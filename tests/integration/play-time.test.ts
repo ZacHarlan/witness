@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STORM_ON_GALILEE } from '@/content/chapters/storm-on-galilee';
 import { applyMeasure, initialLevels, type MeasuringPuzzle } from '@/domain/puzzles';
 import { createHarness, flush, loadChapter, Player } from '../support/harness';
+import { careForMenashe } from '../support/traveler';
 import { BRISK, PlayMeter, STEADY, type PlayTime } from '../support/play-time';
 
 /**
@@ -153,8 +154,9 @@ async function roadToJericho(): Promise<PlayMeter> {
   await flush();
   await p.interact('menashe-road');
   await p.choose('tend-caravan');
-  await p.choose('cut');
+  await careForMenashe(p, { bandage: 'cut' });
   await p.choose('robbed');
+  await careForMenashe(p);
   await p.finish();
 
   await p.step(1, 10);

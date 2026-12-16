@@ -193,6 +193,12 @@ export class DialogueController {
       choices,
       canContinue: choices.length === 0,
       isLast: choices.length === 0 && continuationOf(node, this.session.state) === null,
+      moment: node.moment
+        ? {
+            subject: this.speaker(dialogue.characterId ?? node.speaker),
+            expression: node.moment.expression,
+          }
+        : null,
     };
     this.ui.setDialogue(view);
   }

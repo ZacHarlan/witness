@@ -33,6 +33,17 @@ export interface DialogueView {
   /** True when the node has no choices: "Continue" advances or ends. */
   canContinue: boolean;
   isLast: boolean;
+  /**
+   * A turning point (a node marked `moment`): who it is about (the
+   * conversation's person, else the speaker), shown larger, with the line's
+   * expression. Absent or null on an ordinary line.
+   */
+  moment?: DialogueMoment | null;
+}
+
+export interface DialogueMoment {
+  subject: DialogueSpeakerView;
+  expression: Expression;
 }
 
 export interface Toast {

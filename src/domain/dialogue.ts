@@ -66,6 +66,13 @@ export const DialogueNodeSchema = z.object({
   next: z.string().optional(),
   /** Conditional continuation: first matching branch wins, else `next`. */
   branches: z.array(z.object({ when: ConditionSchema, next: z.string().min(1) })).default([]),
+  /**
+   * A turning point of the chapter (the decision it is built around): the
+   * person it is about (the conversation's character) is shown larger than
+   * on an ordinary line, with this face, and the world holds still on them.
+   * Presentation only, never part of the story's rules.
+   */
+  moment: z.object({ expression: ExpressionSchema.default('neutral') }).optional(),
 });
 export type DialogueNode = z.infer<typeof DialogueNodeSchema>;
 

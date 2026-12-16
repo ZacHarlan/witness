@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { devices, expect, test, type Page } from '@playwright/test';
 import {
+  careForMenashe,
   choose,
   continueDialogue,
   createProfile,
@@ -167,7 +168,7 @@ for (const vp of VIEWPORTS) {
         await continueDialogue(page);
         if (tend) {
           await choose(page, /Clean and bind his wounds/);
-          await choose(page, 'Give him your cloak.');
+          await careForMenashe(page); // wash, bind, soothe, give the cloak, lift
           await continueDialogue(page);
           await expectScene(page, 'Jericho, the city of palm trees');
           await goTo(page, 'Talk to Salome the innkeeper');

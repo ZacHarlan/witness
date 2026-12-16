@@ -2544,16 +2544,16 @@
       "kind": "indoor",
       "mood": "home",
       "layout": [
-        "################",
-        "################",
-        "#NN.os....bb.jj#",
-        "#N.............#",
-        "#...mmm........#",
-        "#...mmm....tt.c#",
-        "#..........tt..#",
-        "#j.............#",
-        "#jb.........rr.#",
-        "#######DD#######"
+        "##################",
+        "##################",
+        "#jj.....NNN..s.o.#",
+        "#j...............#",
+        "#b....C....C.....#",
+        "#b.........mmm...#",
+        "#..........mmm...#",
+        "#...tt...........#",
+        "#...tt......rr..c#",
+        "##DD##############"
       ],
       "legend": {
         "#": "wall",
@@ -2567,6 +2567,7 @@
         "t": "table",
         "c": "crate",
         "r": "bedroll",
+        "C": "column",
         "D": "door"
       },
       "baseTile": "floor",
@@ -2575,8 +2576,8 @@
         {
           "id": "shelomit",
           "kind": "npc",
-          "x": 5,
-          "y": 4,
+          "x": 12,
+          "y": 5,
           "facing": "down",
           "characterId": "shelomit",
           "sprite": null,
@@ -2589,8 +2590,8 @@
         {
           "id": "mending",
           "kind": "feature",
-          "x": 4,
-          "y": 5,
+          "x": 11,
+          "y": 6,
           "facing": "down",
           "characterId": null,
           "sprite": "net-pile",
@@ -2603,8 +2604,8 @@
         {
           "id": "dried-fish",
           "kind": "feature",
-          "x": 10,
-          "y": 2,
+          "x": 1,
+          "y": 4,
           "facing": "down",
           "characterId": null,
           "sprite": "none",
@@ -2618,7 +2619,7 @@
       "exits": [
         {
           "id": "house-door",
-          "x": 7,
+          "x": 2,
           "y": 9,
           "w": 2,
           "h": 1,
@@ -2627,12 +2628,12 @@
       ],
       "spawns": {
         "start": {
-          "x": 7,
+          "x": 9,
           "y": 6,
-          "facing": "up"
+          "facing": "right"
         },
         "from-shore": {
-          "x": 7,
+          "x": 2,
           "y": 8,
           "facing": "up"
         }

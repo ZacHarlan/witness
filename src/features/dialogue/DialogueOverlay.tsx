@@ -18,14 +18,24 @@ interface Shown {
 
 /**
  * The speaker's portrait (CSS px): 104, larger on wide screens so faces can
- * be read, smaller on phones and with large text (see app.css, which sets
+ * be read (larger again on large, tall screens, where the whole interface
+ * grows), smaller on phones and with large text (see app.css, which sets
  * the displayed size; `sizes` tells the browser which file to fetch).
  */
 const PORTRAIT_SIZE = 104;
 const PORTRAIT_SIZE_LARGE_TEXT = 72;
 const PORTRAIT_SIZES =
-  '(max-width: 640px) 60px, (min-width: 1100px) and (min-height: 720px) 152px, 104px';
+  '(max-width: 640px) 60px, (min-width: 2200px) and (min-height: 1150px) 212px, (min-width: 1600px) and (min-height: 1000px) 190px, (min-width: 1100px) and (min-height: 720px) 152px, 104px';
 const PORTRAIT_SIZES_LARGE_TEXT = '(max-width: 640px) 60px, 72px';
+/**
+ * At a turning point (a line marked `moment`) the person it is about is shown
+ * larger than on any ordinary line (see .dialogue--moment in app.css).
+ */
+const MOMENT_SIZE = 168;
+const MOMENT_SIZE_LARGE_TEXT = 104;
+const MOMENT_SIZES =
+  '(max-width: 640px) 84px, (min-width: 2200px) and (min-height: 1150px) 300px, (min-width: 1600px) and (min-height: 1000px) 270px, (min-width: 1100px) and (min-height: 720px) 216px, 168px';
+const MOMENT_SIZES_LARGE_TEXT = '(max-width: 640px) 84px, 104px';
 
 /**
  * The conversation box. Text reveals at the chosen speed (or instantly), but
@@ -55,19 +65,28 @@ export function DialogueOverlay({ runtime }: { runtime: GameRuntimeLike }) {
       return c ? [{ appearance: c.appearance, id: c.id, expression: n.expression }] : [];
     });
     preloadPortraits(faces, PORTRAIT_SIZE);
+    // A turning point shows the conversation's person, larger.
+    const subject = chapter.characters.find((x) => x.id === dialogue.characterId);
+    const moments = dialogue.nodes.flatMap((n) =>
+      n.moment && subject
+        ? [{ appearance: subject.appearance, id: subject.id, expression: n.moment.expression }]
+        : [],
+    );
+    preloadPortraits(moments, MOMENT_SIZE);
   }, [chapter, dialogueId]);
   // The picture the last line showed, so a change of face on the same
   // speaker cross-fades (the box itself is re-created for every line).
   // Kept in state and updated when the line changes, as React allows
   // (remembering a value from the previous render).
+  const face = view ? faceOf(view) : null;
   const art =
-    view?.speaker.appearance && view.speaker.kind === 'character'
-      ? portraitImage(view.speaker.appearance, view.speaker.id, view.expression)
+    face?.speaker.appearance && face.speaker.kind === 'character'
+      ? portraitImage(face.speaker.appearance, face.speaker.id, face.expression)
       : null;
   const line = view ? `${view.dialogueId}/${view.nodeId}` : null;
   const now: Shown | null =
-    view && art
-      ? { speaker: view.speaker.id, picture: { src: art.src, srcSet: art.srcSet } }
+    face && art
+      ? { speaker: face.speaker.id, picture: { src: art.src, srcSet: art.srcSet } }
       : null;
   const [track, setTrack] = useState<{
     line: string | null;
@@ -96,6 +115,16 @@ export function DialogueOverlay({ runtime }: { runtime: GameRuntimeLike }) {
       )}
     </>
   );
+}
+
+/** Whose face the box shows: the speaker's, or at a turning point the person it is about. */
+function faceOf(view: DialogueView): {
+  speaker: DialogueView['speaker'];
+  expression: DialogueView['expression'];
+} {
+  return view.moment
+    ? { speaker: view.moment.subject, expression: view.moment.expression }
+    : { speaker: view.speaker, expression: view.expression };
 }
 
 function speakerLabel(view: DialogueView): string | null {
@@ -165,26 +194,43 @@ function DialogueBox({
 
   const speakerName = speakerLabel(view);
   const refs = view.record?.scripture?.map(formatScriptureRef).join('; ');
+  const face = faceOf(view);
+  const moment = view.moment ?? null;
+  const largeText = settings.textScale > 1.4;
+  const size = moment
+    ? largeText
+      ? MOMENT_SIZE_LARGE_TEXT
+      : MOMENT_SIZE
+    : largeText
+      ? PORTRAIT_SIZE_LARGE_TEXT
+      : PORTRAIT_SIZE;
+  const sizes = moment
+    ? largeText
+      ? MOMENT_SIZES_LARGE_TEXT
+      : MOMENT_SIZES
+    : largeText
+      ? PORTRAIT_SIZES_LARGE_TEXT
+      : PORTRAIT_SIZES;
 
   return (
     <section
       ref={box}
-      className={`dialogue dialogue--${view.speaker.kind}`}
+      className={`dialogue dialogue--${view.speaker.kind}${moment ? ' dialogue--moment' : ''}`}
       role="dialog"
       aria-modal="false"
       aria-labelledby="dialogue-speaker"
+      data-moment={moment ? 'true' : undefined}
     >
-      <div
-        className={`dialogue__portrait${settings.textScale > 1.4 ? '' : ' dialogue__portrait--grow'}`}
-      >
+      <div className={`dialogue__portrait${largeText ? '' : ' dialogue__portrait--grow'}`}>
         <Portrait
-          appearance={view.speaker.appearance}
-          characterId={view.speaker.kind === 'character' ? view.speaker.id : null}
-          expression={view.speaker.kind === 'character' ? view.expression : 'neutral'}
-          size={settings.textScale > 1.4 ? PORTRAIT_SIZE_LARGE_TEXT : PORTRAIT_SIZE}
-          sizes={settings.textScale > 1.4 ? PORTRAIT_SIZES_LARGE_TEXT : PORTRAIT_SIZES}
+          appearance={face.speaker.appearance}
+          characterId={face.speaker.kind === 'character' ? face.speaker.id : null}
+          expression={face.speaker.kind === 'character' ? face.expression : 'neutral'}
+          size={size}
+          sizes={sizes}
           fadeFrom={fadeFrom}
         />
+        {moment && <p className="dialogue__subject">{moment.subject.name}</p>}
       </div>
       <div className="dialogue__main">
         <div className="dialogue__header">

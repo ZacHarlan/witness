@@ -5,6 +5,7 @@ import { approachTiles, blockedFn, findPath } from '@/domain/navigation';
 import { parseLayout } from '@/domain/world';
 import { applyMeasure, initialLevels, type MeasuringPuzzle } from '@/domain/puzzles';
 import { createHarness, flush, Player, type Harness } from '../support/harness';
+import { careForMenashe } from '../support/traveler';
 
 /**
  * Headless playthroughs of the whole chapter, driving the REAL application
@@ -232,7 +233,9 @@ describe('Road to Jericho — full playthroughs', () => {
     await p.advance();
     expect(p.dialogueView?.nodeId).toBe('decide');
     await p.choose('tend-caravan');
+    await careForMenashe(p); // wash, bind with your linen, soothe with the oil, wait
     await p.choose('robbed');
+    await careForMenashe(p); // lift him onto the donkey
     await p.finish();
     expect(p.scene()).toBe('jericho');
     expect(h.state().flags['bound-wounds']).toBe(true);
@@ -347,9 +350,8 @@ describe('Road to Jericho — full playthroughs', () => {
     await investigate(p);
     await p.interact('menashe-road');
     await p.choose('tend-walk');
-    // No linen strips of your own: Rivka's linen, or your tunic?
-    await p.choose('tunic');
-    await p.choose('give'); // cloak
+    // No linen strips of your own: Rivka's linen, or your tunic? And the cloak.
+    await careForMenashe(p, { bandage: 'tunic', cloak: 'give' });
     await p.finish();
     expect(p.scene()).toBe('jericho');
     // No linen: you tore strips from your own tunic, and gave him your cloak.
@@ -559,7 +561,7 @@ describe('Road to Jericho — full playthroughs', () => {
     await flush();
     expect(p.dialogueView?.nodeId).toBe('d0-eli');
     await p.choose('tend-walk');
-    await p.choose('cut'); // Rivka's linen, not your tunic
+    await careForMenashe(p, { bandage: 'cut' }); // Rivka's linen, not your tunic
     await p.finish();
     expect(p.scene()).toBe('jericho');
     expect(h.state().flags['cut-bundle']).toBe(true);
@@ -755,8 +757,7 @@ describe('Road to Jericho — full playthroughs', () => {
       await investigate(p);
       await p.interact('menashe-road');
       await p.choose('tend-walk');
-      await p.choose('tunic');
-      for (const c of gives) await p.choose(c);
+      await careForMenashe(p, { bandage: 'tunic', cloak: gives[0] === 'give' ? 'give' : 'keep' });
       await p.finish();
       expect(p.scene()).toBe('jericho');
       await p.step(1, 10);

@@ -3,6 +3,9 @@
 Witness follows [semantic versioning](https://semver.org/). Before 1.0, a minor version adds player-facing features and a patch fixes things. 1.0 comes when the owner has approved all the chapters' content. The version shows on the title screen (`package.json`).
 
 ## Unreleased
+- Chapter 1: the traveler decision is played, not read (ZT-4). At the decision Menashe's portrait and the options are larger than on an ordinary line and the world holds still on him; tending him, you wash, bind, soothe, cover and lift him yourself with what you packed, and a step whose thing you left at home is shown unavailable, with the reason. What each option leads to is unchanged.
+- On a large, tall window (2560×1200, for example) rooms fill the height instead of sitting between bars, and the menus, HUD and conversation grow with the window; phones, tablets and ordinary windows are as they were (ZT-4).
+- Chapter 2: Grandmother Shelomit's house is its own room, no longer Chapter 1's with a different floor: longer and lower, its roof on two basalt pillars, the door and the oven moved, a fisher's back wall (ZT-4).
 - The "Go to…" list no longer gives the story away: it offers only people, things and exits you have seen or been pointed to, walks you there and then does what you would do, and a walk a conversation interrupts carries on (ZT-3).
 - Deduction puzzles show only the clues that bear on their question, with no Reliable/Questionable label before you solve them; the journal keeps the label back too (ZT-3).
 - Chapter 1: the packing puzzle no longer hints at the twist; the how-to-play text names the floating stick (ZT-3).

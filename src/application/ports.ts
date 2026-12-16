@@ -162,6 +162,12 @@ export interface WorldConversation {
   with: string | null;
   /** Entity id of whoever is speaking now, `'player'`, or null for narration. */
   speaking: string | null;
+  /**
+   * A turning point of the chapter is put to the player: the view settles
+   * closer on `with` and the world holds still (no ambient life, no weather
+   * moving) until the choice is made.
+   */
+  moment?: boolean;
 }
 
 export interface WorldEmphasis {

@@ -37,7 +37,7 @@ They share the storm and the calm, but never see or hear what happens in the tea
 
 ```mermaid
 flowchart LR
-  H["Grandmother Shelomit's house<br/>shelomit-house 16×10 · home"] -- "house-door<br/>needs objective q-crossing/corner (p-corner)" --> S["The shore at Capernaum<br/>capernaum-shore 44×28 · oasis"]
+  H["Grandmother Shelomit's house<br/>shelomit-house 18×10 · home"] -- "house-door<br/>needs objective q-crossing/corner (p-corner)" --> S["The shore at Capernaum<br/>capernaum-shore 44×28 · oasis"]
   S -- "to-house" --> H
   S -. "p-load solved → evening trigger → d-evening<br/>transition (spawn aboard)" .-> L["Out on the lake<br/>open-lake 40×24 · wilderness"]
   L -. "after the calm and seeing to the others:<br/>Uncle Elazar, 'Can we go home?' (spawn from-lake)" .-> S
@@ -47,7 +47,7 @@ The lake has no exits: you reach it and leave it only through dialogue transitio
 
 | Place | Size (tiles) | Kind · mood · ambience · music | Weather | What you see |
 |---|---|---|---|---|
-| `shelomit-house` | 16 × 10 | indoor · `home` · `indoor` · `home` | (indoors) | A small fisher-family room: nets hung on poles, an oven, sacks, jars and baskets of dried fish, a table, sleeping mats. Grandmother sits mending a net (`mending`, which opens `p-corner`). |
+| `shelomit-house` | 18 × 10 | indoor · `home` · `indoor` · `home` | (indoors) | A long, low fisher-family room (deliberately not Aunt Miriam's room from Chapter 1: another shape, the door at the west end of the south wall, the oven in the far east corner), its roof on two rough basalt pillars: nets on pegs along the back wall, jars and baskets of dried fish by the west wall, sacks and the oven at the east end, a table, sleeping mats. Grandmother sits mending a net on her mat east of the pillars (`mending`, which opens `p-corner`). |
 | `capernaum-shore` | 44 × 28 | outdoor · `oasis` · `oasis` · `home` | `wind` (the afternoon westerly), `clear` once the `evening` flag is set | Houses along a lane, a net-drying yard, fish-drying racks, Nikanor's salting place (jars, salt sacks, tubs), a pebbly beach with boats drawn up, reeds, and a stone jetty running out into the lake with the family boat moored beside it and Old Hanina sitting at its end; the crowd on the beach facing a boat offshore. |
 | `open-lake` | 40 × 24 | outdoor · `wilderness` · `wind` · `tension` | `clear` → `wind` (flag `wind-rising`) → `storm` (flag `storm-broke`) → `clear` (flag `great-calm`) | The family boat as a larger-than-life hull (about 26 × 8 tiles) around a walkable deck with the mast just forward of the middle; the crew at the oars and the steering oar; the cargo you loaded; the little rowing boat off the port side; the teacher's boat ahead to the east; other boats around. |
 
@@ -258,7 +258,7 @@ Every place is pre-rendered by the offline Blender pipeline ([technical-art-guid
 
 | Place | Light sets (`PLACE_LIGHTS`) | What is modelled |
 |---|---|---|
-| `shelomit-house` | `late`; `night` rendered in `lamplight` (people lit `indoor` by day, `lamp` at night) | A room in cutaway: basalt walls, a mud-plastered back wall with niches, a basalt-cobbled floor, nets on pegs, small fish drying on a cord, oars against the wall, baskets of dried fish, the oven; at night a lamp burns. |
+| `shelomit-house` | `late`; `night` rendered in `lamplight` (people lit `indoor` by day, `lamp` at night) | A long room in cutaway, its roof carried on two rough basalt pillars (stacked drums under a capital stone, cut away with the roof; they fade while you stand behind one): basalt walls, a mud-plastered back wall with two niches, coils of rope on pegs, net floats strung to dry and a shelf of jugs (no healer's herbs: a fisher's house), a basalt-cobbled floor, nets on pegs, small fish drying on a cord, oars against the wall, baskets of dried fish, the oven; at night a lamp burns. Rebuilt for ZT-4 so it is visibly not Chapter 1's room. |
 | `capernaum-shore` | `late`, `night` | Basalt fieldstone houses with basalt doorframes and lintels, beam-and-mud roofs with fish drying on them, a lane of basalt flags; drying nets (floats and sinkers), fish-drying racks, the salter's jars, salt and brine tubs; a shingle beach and foam at the waterline; the jetty of dressed basalt blocks with pierced mooring stones; boats drawn up and moored; the boat the crowd faces has a goat-hair awning, so no one aboard is ever seen. At night Grandmother's lamp lights the jetty. |
 | `open-lake` | `night` | The family boat larger than life: planked bulwarks, oars through thole pins, the steering oar, the helmsman's raised deck, a stern lamp after dark, the mast with its yard and half-brailed sail; the boats around, with sails set and furled versions (`*-sail`, `*-sail-furled`); the teacher's boat ahead under its awning. |
 

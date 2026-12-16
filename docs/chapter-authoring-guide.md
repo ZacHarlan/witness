@@ -91,6 +91,7 @@ A scene ([src/domain/world.ts](../src/domain/world.ts)) is an ASCII `layout` plu
 - Choices: `when` hides a choice; `requires` + `unavailableText` shows it **disabled with the reason** ("You have no water left to clean his wounds").
 - Retelling Scripture? Use `kind: 'paraphrase'` with a `recordId` pointing at a paraphrase record.
 - **Expressions.** Add `expression` (`glad`, `worried`, `sad`, `angry`, `surprised` or `afraid`; `neutral` if omitted) where the feeling is clear from the words and the scene, e.g. `say('e1', 'ezer', 'Cheated! …', { expression: 'angry' })`. It is presentation only (which portrait is shown): never change a line's words for it. Each expression a speaker uses needs a rendered portrait (§12); until then the neutral one stands in, and `tests/content/portraits.test.ts` fails.
+- **Turning points.** Mark the line that puts the chapter's turning point with `moment: { expression }` (Chapter 1: `decide` in `d-menashe-road`). The conversation's character is then shown larger, named under the portrait, with that face, the options in larger type, and the world holds still on him or her until the player chooses. Presentation only, like `expression`; use it sparingly (one or two a chapter). [`tests/content/moments.test.ts`](../tests/content/moments.test.ts) checks the conversation has a character and that face is rendered.
 - Avoid preachy exposition and "good answer vs. evil answer" choices. Give each option a real reason a thoughtful person might pick it, and a concrete consequence later.
 
 ## 5. The declarative language

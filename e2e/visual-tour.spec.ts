@@ -1,5 +1,6 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 import {
+  careForMenashe,
   choose,
   continueDialogue,
   createProfile,
@@ -159,7 +160,7 @@ for (const variant of VARIANTS) {
       await shot('traveler-decision');
       if (tend) {
         await choose(page, /Clean and bind his wounds/);
-        await choose(page, 'Give him your cloak.');
+        await careForMenashe(page); // wash, bind, soothe, give the cloak, lift
         await continueDialogue(page);
         await expectScene(page, 'Jericho, the city of palm trees');
         // The innkeeper hurries over as soon as you step into the courtyard.
