@@ -2,7 +2,7 @@ import type { PlayerLook } from '@/domain/characters';
 import { checkDisplayName, PlayerProfileSchema, type PlayerProfile } from '@/domain/profile';
 import { createId } from '@/shared/ids';
 import type { Logger } from '@/shared/logger';
-import type { Clock, ProfileRepository, SaveRepository } from './ports';
+import type { Clock, PendingSaveJournal, ProfileRepository, SaveRepository } from './ports';
 
 export type ProfileResult = { ok: true; profile: PlayerProfile } | { ok: false; reason: string };
 
@@ -15,6 +15,7 @@ export class ProfileService {
     private readonly saves: SaveRepository,
     private readonly clock: Clock,
     private readonly logger: Logger,
+    private readonly journal?: PendingSaveJournal,
   ) {}
 
   async list(): Promise<PlayerProfile[]> {
@@ -85,6 +86,7 @@ export class ProfileService {
 
   /** Deletes the profile AND all of its saves. */
   async remove(profileId: string): Promise<void> {
+    this.journal?.clearForProfile(profileId); // a pending save must not revive a deleted profile
     await this.saves.deleteForProfile(profileId);
     await this.profiles.delete(profileId);
   }
