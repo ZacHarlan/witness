@@ -104,3 +104,83 @@ test('phones, tablets and a 1280×720 window keep the framing they had', async (
     expect(m.sizes.text?.font ?? 0, `${width}×${height}`).toBeLessThanOrEqual(19.6);
   }
 });
+
+/**
+ * The room as it is actually drawn, measured from the pixels on screen (not
+ * from the camera's numbers): the interface is hidden, the page is captured,
+ * and every column and row that is mostly not the bar colour (the canvas's
+ * background, or black where post-processing darkens it) belongs to the scene.
+ */
+async function drawnScene(page: Page) {
+  await page.waitForTimeout(1500); // the camera settles
+  await page.addStyleTag({
+    content:
+      'body *:not(.viewport):not(.viewport *) { visibility: hidden !important } .viewport, .viewport * { visibility: visible !important }',
+  });
+  await page.waitForTimeout(300);
+  const shot = await page.screenshot();
+  return page.evaluate(async (png) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${png}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d');
+    if (!g) throw new Error('no 2D context');
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const bar = (i: number) => {
+      const [r = 0, gr = 0, b = 0] = [d[i], d[i + 1], d[i + 2]];
+      const nearBackground = Math.abs(r - 0x2a) + Math.abs(gr - 0x20) + Math.abs(b - 0x18) <= 30;
+      return nearBackground || (r < 16 && gr < 16 && b < 16);
+    };
+    const cols = new Array<number>(c.width).fill(0);
+    const rows = new Array<number>(c.height).fill(0);
+    for (let y = 0; y < c.height; y++)
+      for (let x = 0; x < c.width; x++)
+        if (!bar((y * c.width + x) * 4)) {
+          cols[x] = (cols[x] ?? 0) + 1;
+          rows[y] = (rows[y] ?? 0) + 1;
+        }
+    const inCol = cols.map((n) => n > c.height / 10);
+    const inRow = rows.map((n) => n > c.width / 10);
+    const x0 = inCol.indexOf(true);
+    const x1 = inCol.lastIndexOf(true) + 1;
+    const y0 = inRow.indexOf(true);
+    const y1 = inRow.lastIndexOf(true) + 1;
+    return {
+      width: c.width,
+      height: c.height,
+      left: x0,
+      right: c.width - x1,
+      top: y0,
+      bottom: c.height - y1,
+      heightRatio: (y1 - y0) / c.height,
+    };
+  }, shot.toString('base64'));
+}
+
+for (const [width, height] of [
+  [2560, 1200],
+  [1920, 1080],
+] as const)
+  for (const [chapter, place] of [
+    ['The Road to Jericho', 'Aunt Miriam’s house'],
+    ['A Storm on Galilee', 'Grandmother Shelomit’s house'],
+  ] as const)
+    test(`${place} at ${width}×${height}: the drawn room fills the height, centred (measured from pixels)`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height });
+      await opening(page, chapter, place);
+      const s = await drawnScene(page);
+      // eslint-disable-next-line no-console -- recorded in the test log for the PR
+      console.log(`${place} ${width}×${height} drawn`, JSON.stringify(s));
+      expect(s.width).toBe(width);
+      expect(s.heightRatio).toBeGreaterThanOrEqual(0.99);
+      expect(s.top).toBeLessThanOrEqual(1);
+      expect(s.bottom).toBeLessThanOrEqual(1);
+      expect(Math.abs(s.left - s.right)).toBeLessThanOrEqual(2);
+    });
