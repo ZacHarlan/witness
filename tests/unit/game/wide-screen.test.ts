@@ -138,6 +138,30 @@ describe('on a large window the room fills the height, centred', () => {
         }
       });
 
+  it('a map shorter than the view (ultra-wide, short window) is centred top to bottom', () => {
+    // A 512×200 map in a 1200×300 view (world units): bars on all four sides.
+    expect(cameraBounds(512, 200, 1200, 300)).toEqual({
+      x: -344,
+      y: -50,
+      width: 1200,
+      height: 300,
+    });
+    // Shorter only: centred vertically, scrolled horizontally.
+    expect(cameraBounds(1536, 200, 427, 240)).toEqual({ x: 0, y: -20, width: 1536, height: 240 });
+  });
+
+  it('a map taller than the view scrolls top to bottom within its own edges', () => {
+    // Taller only: scrolled vertically, centred horizontally.
+    expect(cameraBounds(512, 1024, 751, 352)).toEqual({
+      x: -119.5,
+      y: 0,
+      width: 751,
+      height: 1024,
+    });
+    // Taller and wider.
+    expect(cameraBounds(2000, 1500, 600, 400)).toEqual({ x: 0, y: 0, width: 2000, height: 1500 });
+  });
+
   it('a map wider or taller than the view scrolls within its own edges (no bars)', () => {
     expect(cameraBounds(1536, 1024, 427, 240)).toEqual({ x: 0, y: 0, width: 1536, height: 1024 });
     expect(cameraBounds(512, 352, 751, 352)).toEqual({ x: -119.5, y: 0, width: 751, height: 352 });
