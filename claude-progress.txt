@@ -678,8 +678,8 @@ DONE   : Dialogue nodes may carry `moment: { expression }` (src/domain/dialogue.
          interface there (1.25, 1.4 at 2200x1150); smaller windows, phones and tablets unchanged. Chapter 2:
          Grandmother Shelomit's house rebuilt as an 18x10 room on two basalt pillars (layout, LakeKit column and
          back wall, art:data, Blender re-render of public/art/shelomit-house).
-TESTS  : Vitest 961 -> 976 (traveler-steps: >2000 option x packing comparisons; traveler-moment UI + axe;
-         wide-screen camera; opening-houses). e2e: traveler-moment.spec.ts, wide-screen.spec.ts; review-only specs use
+TESTS  : Vitest 961 -> 981 (traveler-steps: >2000 option x packing comparisons, options shown per packing; traveler-moment UI + axe;
+         wide-screen camera incl. 1600x1000 edges; opening-houses; moments). Mutations of each `when` and each fill threshold fail. e2e: traveler-moment.spec.ts, wide-screen.spec.ts; review-only specs use
          careForMenashe.
 NEXT   : When a second turning point is authored, mark its node `moment` and add its subject's expression portrait.
 BLOCKED: none.

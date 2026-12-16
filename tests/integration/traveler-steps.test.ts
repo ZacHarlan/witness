@@ -45,6 +45,8 @@ interface Run {
   chose: string[];
   /** Choices shown unavailable along the way, with their reasons. */
   unavailable: string[];
+  /** Every choice shown (available or not) at each line that offered any, in order. */
+  shown: Array<{ node: string; choices: string[] }>;
 }
 
 async function reachDecision(): Promise<GameState> {
@@ -102,6 +104,7 @@ async function play(chapter: Chapter, state: GameState, picks: Picks): Promise<R
   };
   const chose: string[] = [];
   const unavailable: string[] = [];
+  const shown: Run['shown'] = [];
   expect(h.dialogue.resumeAt('d-menashe-road', 'decide')).toBe(true);
   await flush();
   const decide = h.ui.getState().dialogue;
@@ -114,6 +117,7 @@ async function play(chapter: Chapter, state: GameState, picks: Picks): Promise<R
       await flush();
       continue;
     }
+    shown.push({ node: view.nodeId, choices: view.choices.map((c) => c.id) });
     for (const c of view.choices)
       if (!c.available) unavailable.push(`${view.nodeId}/${c.id}: ${c.unavailableText ?? ''}`);
     const ids = view.choices.filter((c) => c.available).map((c) => c.id);
@@ -126,7 +130,7 @@ async function play(chapter: Chapter, state: GameState, picks: Picks): Promise<R
     h.dialogue.choose(pick);
     await flush();
   }
-  return { effects, state: h.state(), chose, unavailable };
+  return { effects, state: h.state(), chose, unavailable, shown };
 }
 
 /** The state without what only the conversation's lines change. */
@@ -213,6 +217,67 @@ describe('the traveler decision, played (ZT-4)', () => {
     // 3 water × 32 packings × 2 × 3, every option offered; tending branches out.
     expect(compared).toBeGreaterThan(2000);
   }, 600_000);
+
+  it('shows each step’s options by what was packed and which help was chosen, and hides the rest', async () => {
+    // What the player should be offered, worked out from the packing alone
+    // (not from the content): an option hidden here must not be shown at all.
+    const SOOTHE_NODES = ['linen', 'no-linen', 'bundle-cut'];
+    let runs = 0;
+    for (const inventory of packings().filter((inv) => (inv['water-skin'] ?? 0) > 0))
+      for (const option of ['tend-walk', 'tend-caravan'] as const)
+        for (const bandage of ['cut', 'tunic'] as const) {
+          const state: GameState = {
+            ...base,
+            inventory,
+            flags: { ...base.flags, 'malik-watching': true },
+          };
+          const run = await play(after, state, {
+            option,
+            bandage,
+            cloak: 'keep',
+            malik: 'robbed',
+          });
+          const label = `${JSON.stringify(inventory)} ${option} ${bandage}`;
+          const at = (node: string) => run.shown.filter((s) => s.node === node);
+          const linen = 'linen' in inventory;
+          const satchelLinen = 'linen-bundle' in inventory;
+          const oil = 'oil' in inventory;
+
+          // Bind: your own linen is always offered (unavailable without it); the
+          // satchel only with Rivka's linen and none of your own; the tunic only
+          // with no linen of either kind.
+          expect(at('bind'), label).toEqual([
+            {
+              node: 'bind',
+              choices: linen
+                ? ['bind-linen']
+                : satchelLinen
+                  ? ['bind-linen', 'bind-satchel']
+                  : ['bind-linen', 'bind-tunic'],
+            },
+          ]);
+          // Soothe: "Leave the cut as it is" only when no oil was packed.
+          const soothe = run.shown.filter((s) => SOOTHE_NODES.includes(s.node));
+          expect(
+            soothe.map((s) => s.choices),
+            label,
+          ).toEqual([oil ? ['soothe-oil'] : ['soothe-oil', 'soothe-none']]);
+          // Lift: waiting for the caravan only on the caravan choice, walking only otherwise.
+          expect(
+            at('care-end').map((s) => s.choices),
+            label,
+          ).toEqual([option === 'tend-caravan' ? ['wait-caravan'] : ['lift-walk']]);
+          // Nowhere is a hidden option shown on another line.
+          const everywhere = run.shown.flatMap((s) => s.choices);
+          if (oil) expect(everywhere, label).not.toContain('soothe-none');
+          if (linen || satchelLinen) expect(everywhere, label).not.toContain('bind-tunic');
+          if (option !== 'tend-caravan') expect(everywhere, label).not.toContain('wait-caravan');
+          else expect(everywhere, label).not.toContain('lift-walk');
+          runs++;
+        }
+    // 2 water counts × 32 packings × 2 options × 2 bandage picks.
+    expect(runs).toBe(256);
+  }, 300_000);
 
   it('the world holds still on Menashe while the decision is put, and moves again after', async () => {
     const h = await createHarness({ chapter: after, restore: structuredClone(base) });

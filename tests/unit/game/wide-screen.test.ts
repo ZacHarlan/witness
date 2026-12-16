@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { fillZoom, MOMENT_ZOOM, momentCentre, zoomFor } from '@/game/systems/camera';
+import {
+  FILL_MIN_HEIGHT,
+  FILL_MIN_WIDTH,
+  fillZoom,
+  MOMENT_ZOOM,
+  momentCentre,
+  zoomFor,
+} from '@/game/systems/camera';
 
 /**
  * ZT-4: on a large landscape window a room fills the height (no bars above
@@ -44,6 +51,46 @@ describe('a room fills a large window', () => {
         expect(fillZoom(zoom, w, h, ROOM, true), `${w}×${h} ${framing}`).toBe(zoom);
         expect(fillZoom(zoom, w, h, LONG_ROOM, true), `${w}×${h} ${framing}`).toBe(zoom);
       }
+  });
+});
+
+describe('where the fill starts (1600×1000 CSS px, landscape, indoors)', () => {
+  // A room short enough to leave bars at every size below, so each case is
+  // decided by the window and the place alone, never by the room's height.
+  const SHORT = 7 * 32;
+  const fills = (w: number, h: number, indoor = true) => {
+    const zoom = zoomFor(w, h, 'close');
+    expect(SHORT * zoom, `${w}×${h}: the room leaves bars`).toBeLessThan(h);
+    return fillZoom(zoom, w, h, SHORT, indoor) !== zoom;
+  };
+
+  it('is exactly 1600×1000', () => {
+    expect([FILL_MIN_WIDTH, FILL_MIN_HEIGHT]).toEqual([1600, 1000]);
+    expect(fills(1600, 1000)).toBe(true);
+    expect(fillZoom(zoomFor(1600, 1000, 'close'), 1600, 1000, SHORT, true)).toBeCloseTo(
+      1000 / SHORT,
+      9,
+    );
+  });
+
+  it('not one pixel narrower or shorter', () => {
+    expect(fills(1599, 1000)).toBe(false);
+    expect(fills(1600, 999)).toBe(false);
+    // Nor anything between the old laptop sizes and the threshold.
+    expect(fills(1400, 1000)).toBe(false);
+    expect(fills(1600, 800)).toBe(false);
+  });
+
+  it('not in a portrait window, however large', () => {
+    expect(fills(1600, 2000)).toBe(false);
+    expect(fills(2000, 2560)).toBe(false);
+    expect(fills(2000, 2000)).toBe(true); // square counts as landscape
+  });
+
+  it('not outdoors, even where a room would fill', () => {
+    expect(fills(2560, 1200, false)).toBe(false);
+    expect(fills(1600, 1000, false)).toBe(false);
+    expect(fills(2560, 1200, true)).toBe(true);
   });
 });
 
