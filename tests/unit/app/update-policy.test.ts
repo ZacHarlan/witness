@@ -3,7 +3,7 @@ import { updatesAtOnce } from '@/app/update-policy';
 
 describe('when a new version is swapped in', () => {
   it('at once outside a chapter, where nothing can be interrupted', () => {
-    for (const screen of ['title', 'profiles', 'chapters', 'error'])
+    for (const screen of ['title', 'profiles', 'chapters', 'error', 'stale'])
       expect(updatesAtOnce(screen), screen).toBe(true);
   });
 
