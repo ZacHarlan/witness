@@ -140,7 +140,14 @@ export default defineConfig(({ mode }) => {
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallback: `${base}index.html`,
           cleanupOutdatedCaches: true,
-          clientsClaim: false,
+          // Accepting an update (or the title screen doing it) tells the waiting
+          // worker to skip waiting. Its activate handler then deletes the previous
+          // build's precached chunks. The open page reloads only when that worker
+          // fires `controlling`, and that event only fires when the worker claims
+          // the page. skipWaiting stays off, so nothing activates during a chapter.
+          // Without the claim, the page keeps running the old bundle, the chapter
+          // import 404s, and the player sees "Couldn't start" (ZT-23, ADR-0006).
+          clientsClaim: true,
           skipWaiting: false,
         },
         devOptions: { enabled: false },

@@ -195,11 +195,11 @@ The configuration is `VitePWA({...})` in [`vite.config.ts`](../vite.config.ts), 
 | Precache | `**/*.{js,css,html,svg,png,woff2,webmanifest}`, files up to 3 MB | The app shell, the Phaser chunk (≈1.2 MB raw), the chapter, fonts (`woff2` only) and icons. That is 19 files, about 2.1 MB uncompressed and about 0.84 MB gzip-compressed, computed from `dist/` on 2026-09-24. |
 | `navigateFallback` | `${base}index.html` | Offline page loads get the app |
 | `cleanupOutdatedCaches` | `true` | Old precaches are removed once a new worker takes over |
-| `skipWaiting` / `clientsClaim` | `false` / `false` | No automatic takeover |
+| `skipWaiting` / `clientsClaim` | `false` / `true` | A new worker waits. When it is told to activate, it claims the open page so the page reloads onto the new precache. Claiming without `skipWaiting` does not activate a worker by itself. |
 
 - **First visit:** the service worker installs and precaches everything in the background, and the title screen then says "The game is ready to play offline."
 - **Offline after the first visit** is verified by [`e2e/pwa.spec.ts`](../e2e/pwa.spec.ts). It waits for `navigator.serviceWorker.ready`, reloads under service-worker control, cuts the network, relaunches, creates a profile, starts a new game, and checks that the world (Phaser and chapter content, both from the precache) loads in "Aunt Miriam's house".
-- **Updates:** when a new version is waiting, the **title screen** shows "A new version of the game is ready. **Update now**". Clicking it calls `updateSW(true)`, which tells the waiting worker to skip waiting and then reloads the page. The notice never appears mid-chapter, and progress is autosaved as you play. If the player never clicks it, the new version starts once every tab of the old version has been closed, which is normal service-worker behaviour. The "Update now" flow has no automated test.
+- **Updates:** when a new version is waiting, the **title screen** shows "A new version of the game is ready. **Update now**". Clicking it calls `updateSW(true)`, which tells the waiting worker to skip waiting and then reloads the page. The notice never appears mid-chapter, and progress is autosaved as you play. If the player never clicks it, the new version starts once every tab of the old version has been closed, which is normal service-worker behaviour. The reload after a missing chunk, and the requirement that an accepted update claims the page, are covered by [`tests/unit/app/stale-build.test.ts`](../tests/unit/app/stale-build.test.ts) and [`tests/ui/stale-build.test.tsx`](../tests/ui/stale-build.test.tsx).
 
 ## 9. Installing on devices
 

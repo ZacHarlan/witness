@@ -696,3 +696,17 @@ TESTS  : wide-screen unit: the room's on-screen box at 1600x1000, 1920x1080, 220
          pixels at 2560x1200 and 1920x1080 for both houses. Mutations (fill capped, room off-centre) fail both.
 NEXT   : Review captures of wide windows should be taken at deviceScaleFactor 1 with the true viewport size.
 BLOCKED: none.
+-----------------------------------------------------------------------------------------------------------------
+2026-12-18 · Grok 4.7 · ZT-23 stale build after a deploy
+DONE   : First visit after a deploy no longer stays on the previous bundle. Accepting the waiting
+         service worker (the title screen does this at once) deleted that build's precached chunks
+         and, with clientsClaim off, never fired the controlling reload, so the next chapter import
+         404'd and showed "Couldn't start". clientsClaim is now on (skipWaiting stays off). A missing
+         lazy chunk navigates once to the build the active worker can serve; a second miss shows
+         "A new version is ready" and Reload. A chapter that fails its own checks still says
+         "Couldn't start". ZT-2 and ZT-3 acceptance criteria are already met on main; no code change.
+TESTS  : Vitest 1028-style suite 1031 passed (stale-build unit + ui, update-policy). e2e/pwa.spec.ts
+         desktop-chromium passed. Built sw.js calls clientsClaim() and skipWaiting only on SKIP_WAITING.
+NEXT   : Merge the ZT-23 PR after CI is green, then confirm a returning visit on the deployed site
+         starts a chapter without "Couldn't start".
+BLOCKED: none.

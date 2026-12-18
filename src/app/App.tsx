@@ -21,6 +21,12 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { GameRuntime } from './game-runtime';
 import { leaveRun, prepareReplay } from './run-handover';
 import type { AppServices } from './services';
+import {
+  isStaleChunkError,
+  navigateToFreshBuild,
+  pageNavigation,
+  withoutStaleReloadParam,
+} from './stale-build';
 import { updatesAtOnce } from './update-policy';
 
 type Screen =
@@ -30,7 +36,8 @@ type Screen =
   | { name: 'loading' }
   | { name: 'game'; runtime: GameRuntime }
   | { name: 'teaser'; chapter: Chapter; profile: PlayerProfile; then: 'chapter' | 'chapters' }
-  | { name: 'error'; message: string; details: string[] };
+  | { name: 'error'; message: string; details: string[] }
+  | { name: 'stale' };
 
 /** Apply accessibility settings to the document root (CSS reads these). */
 export function applySettingsToDocument(
@@ -64,6 +71,14 @@ export function App({ services }: { services: AppServices }) {
   useEffect(() => {
     applySettingsToDocument(settings);
   }, [settings, systemReducedMotion]);
+
+  // The recovery flag stays in the address bar until a chapter really starts.
+  // Clearing it sooner would let a build that is still broken reload in a loop.
+  useEffect(() => {
+    if (screen.name !== 'game' && screen.name !== 'teaser') return;
+    const next = withoutStaleReloadParam(pageNavigation.href());
+    if (next) window.history.replaceState(window.history.state, '', next);
+  }, [screen.name]);
 
   // A waiting new version is swapped in at once outside a chapter (in one, the
   // pause menu offers it): see update-policy.ts.
@@ -147,7 +162,15 @@ export function App({ services }: { services: AppServices }) {
   };
 
   const failed = (error: unknown) => {
+    // A missing chunk of this build is a deploy the open page has not loaded yet.
+    // One navigation picks up the new build. A chapter that fails its own checks
+    // still says "Couldn't start".
+    if (isStaleChunkError(error) && navigateToFreshBuild(services.applyUpdate)) return;
     services.logger.error('Chapter failed to start', error);
+    if (isStaleChunkError(error)) {
+      setScreen({ name: 'stale' });
+      return;
+    }
     setScreen({
       name: 'error',
       message: 'This chapter could not be loaded. Please try again.',
@@ -262,6 +285,27 @@ export function App({ services }: { services: AppServices }) {
       {screen.name === 'loading' && (
         <main className="screen" aria-busy="true">
           <p role="status">Loading…</p>
+        </main>
+      )}
+      {screen.name === 'stale' && (
+        <main className="screen error-screen">
+          <h1>A new version is ready</h1>
+          <p role="alert">
+            This page is still running the previous version, so the chapter could not load. Reload
+            to play the new one.
+          </p>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => {
+              void (async () => {
+                await services.applyUpdate?.();
+                pageNavigation.reload();
+              })();
+            }}
+          >
+            Reload
+          </button>
         </main>
       )}
       {screen.name === 'error' && (
