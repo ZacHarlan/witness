@@ -66,9 +66,28 @@ export function reduceOsv(report) {
   return findings;
 }
 
+function normalizeSemgrepRule(checkId) {
+  const id = text(checkId);
+  const markers = [
+    'javascript.',
+    'typescript.',
+    'yaml.',
+    'bash.',
+    'html.',
+    'generic.',
+    'json.',
+    'python.',
+  ];
+  for (const marker of markers) {
+    const index = id.indexOf(marker);
+    if (index >= 0) return id.slice(index);
+  }
+  return id;
+}
+
 export function reduceSemgrep(report) {
   return asArray(report?.results).map((finding) => ({
-    rule: text(finding.check_id || finding.rule),
+    rule: normalizeSemgrepRule(finding.check_id || finding.rule),
     file: text(finding.path || finding.file),
     line: lineNumber(finding?.start?.line ?? finding.line),
     severity: text(finding?.extra?.severity || finding.severity),

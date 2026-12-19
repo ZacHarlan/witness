@@ -82,7 +82,8 @@ describe('security findings reduction', () => {
       JSON.stringify({
         results: [
           {
-            check_id: 'javascript.lang.security.audit.detect-non-literal-regexp',
+            check_id:
+              'tmp.witness-security-bin.semgrep-rules.javascript.lang.security.audit.detect-non-literal-regexp',
             path: 'src/app.ts',
             start: { line: 12 },
             extra: { severity: 'WARNING', lines: 'const secret = process.env.TOKEN' },
