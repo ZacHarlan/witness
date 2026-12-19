@@ -36,6 +36,7 @@ blob-report/
 .content-validation.log
 .sweep-*.log
 dist-subpath/
+security-results/
 
 # Art pipeline (Blender runs Python from tools/art)
 __pycache__/

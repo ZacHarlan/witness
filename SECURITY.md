@@ -30,6 +30,10 @@ open a public issue for a vulnerability.
 4. Add the leak's pattern to `SECRET_RE` in `scripts/lib/policy.sh` so the
    pre-commit hook and `quality-sweep.sh` catch it next time.
 
+CI also runs Gitleaks, OSV-Scanner and Semgrep on every pull request and on
+every push to `main` ([`.github/workflows/security-scan.yml`](.github/workflows/security-scan.yml)).
+Published findings never include secret values.
+
 Remember: every `VITE_*` variable is compiled into the public JavaScript
 bundle. Never put a key, token or password in one (`quality-sweep.sh` checks).
 

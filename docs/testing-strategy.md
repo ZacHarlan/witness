@@ -204,6 +204,8 @@ The one skip is intentional. The keyboard-only test calls `test.skip(isMobile, â
 
 The Pages deploy workflow runs its own shorter gate: typecheck, `test:unit`, `test:ui` and build. See [deployment.md](deployment.md).
 
+[`.github/workflows/security-scan.yml`](../.github/workflows/security-scan.yml) runs beside CI on every pull request, every push to `main`, and `workflow_dispatch`. Scanner jobs stay at `contents: read`. A report job publishes reduced findings tables and the check runs `Gitleaks Findings`, `OSV-Scanner Findings` and `Semgrep Findings`. Architecture and reduction tests: [`tests/architecture/security-scan-workflow.test.ts`](../tests/architecture/security-scan-workflow.test.ts), [`tests/unit/scripts/security-findings.test.ts`](../tests/unit/scripts/security-findings.test.ts).
+
 ## 9. How to run
 
 ```bash

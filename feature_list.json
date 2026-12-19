@@ -439,5 +439,14 @@
     "priority": 2,
     "hermetic": true,
     "passes": true
+  },
+  {
+    "id": "security-scans",
+    "category": "quality",
+    "description": "Every pull request, every push to main, and manual dispatch run Gitleaks, OSV-Scanner and Semgrep with pinned free tooling. Published findings are reduced so secret values never appear in logs or artifacts.",
+    "verification": "npx vitest run --project unit tests/architecture/security-scan-workflow.test.ts tests/unit/scripts/security-findings.test.ts",
+    "priority": 2,
+    "hermetic": true,
+    "passes": true
   }
 ]

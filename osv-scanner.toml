@@ -1,0 +1,10 @@
+# OSV-Scanner ignores for Witness.
+# Every ignore MUST be dated and reasoned. CI rejects an entry that is missing
+# `id`, `effectiveUntil` (YYYY-MM-DD) or `reason`. After `effectiveUntil` the
+# ignore expires and the finding fails the scan again.
+#
+# Example (leave commented until a human accepts a temporary exception):
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# effectiveUntil = "2027-03-31"
+# reason = "Dev-only advisory; upgrade tracked in issue NNN. Revisit before the date."

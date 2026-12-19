@@ -1,0 +1,136 @@
+# Security scans — Gitleaks, OSV-Scanner and Semgrep.
+# Runs on every pull request, every push to main, and manual dispatch.
+# Free, open-source tools only: pinned release binaries (SHA-256 verified)
+# and the Semgrep CLI with community rules. No paid actions or tokens.
+name: Security Scan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Scan commits for secrets
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SECURITY_RESULTS_DIR: ${{ github.workspace }}/security-results
+        run: bash scripts/security/run-gitleaks.sh
+
+      - name: Upload reduced Gitleaks findings
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gitleaks-findings
+          path: security-results/gitleaks-findings.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  osv-scanner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Scan dependency lockfiles
+        env:
+          SECURITY_RESULTS_DIR: ${{ github.workspace }}/security-results
+        run: bash scripts/security/run-osv-scanner.sh
+
+      - name: Upload reduced OSV-Scanner findings
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: osv-scanner-findings
+          path: security-results/osv-scanner-findings.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+
+      - name: Scan the codebase with Semgrep CE
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SECURITY_RESULTS_DIR: ${{ github.workspace }}/security-results
+        run: bash scripts/security/run-semgrep.sh
+
+      - name: Upload reduced Semgrep findings
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: semgrep-findings
+          path: security-results/semgrep-findings.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    needs: [gitleaks, osv-scanner, semgrep]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Download reduced findings
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: security-results
+          pattern: '*-findings'
+          merge-multiple: true
+
+      # Check run names: Gitleaks Findings, OSV-Scanner Findings, Semgrep Findings
+      - name: Publish findings tables and check runs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SECURITY_RESULTS_DIR: ${{ github.workspace }}/security-results
+          GITLEAKS_RESULT: ${{ needs.gitleaks.result }}
+          OSV_RESULT: ${{ needs.osv-scanner.result }}
+          SEMGREP_RESULT: ${{ needs.semgrep.result }}
+        run: bash scripts/security/publish-checks.sh
