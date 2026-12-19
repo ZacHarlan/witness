@@ -112,7 +112,7 @@ The test scans `import … from`, `export … from`, side-effect `import '…'` 
 ├── scripts/                content validation, bundle report, icon rasteriser, git hooks, policy
 ├── public/icons/           icon.svg + PNGs rasterised from it (npm run icons)
 ├── docs/                   design, architecture, ADRs, governance, operations
-├── .github/workflows/      ci.yml, deploy-pages.yml
+├── .github/workflows/      ci.yml, deploy-pages.yml, security-scan.yml
 ├── index.html              app shell (boot message, <noscript>)
 ├── vite.config.ts          build, PWA plugin, Vitest projects
 ├── playwright.config.ts    desktop / mobile / tablet projects, preview server on :4391

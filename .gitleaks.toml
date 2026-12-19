@@ -1,0 +1,7 @@
+# Gitleaks configuration for Witness.
+# CI reads this file from the base revision of a pull request or push so a
+# change cannot hide its own leaks by editing the config in the same commit.
+title = "Witness"
+
+[extend]
+useDefault = true

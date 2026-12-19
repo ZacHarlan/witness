@@ -710,3 +710,16 @@ TESTS  : Vitest 1028-style suite 1031 passed (stale-build unit + ui, update-poli
 NEXT   : Merge the ZT-23 PR after CI is green, then confirm a returning visit on the deployed site
          starts a chapter without "Couldn't start".
 BLOCKED: none.
+-----------------------------------------------------------------------------------------------------------------
+2026-12-19 · Grok 4.7 · security scans: Gitleaks, OSV-Scanner, Semgrep
+DONE   : Added .github/workflows/security-scan.yml for every pull request, every push to main, and
+         workflow_dispatch. Gitleaks 8.30.1 and OSV-Scanner 2.8.0 install from SHA-256-pinned release
+         binaries. Semgrep CE 1.190.0 uses pinned community security rules and no token. Findings are
+         reduced before logs, summaries, artifacts and check runs. Existing ci.yml and deploy-pages.yml
+         are unchanged. Repo guardrails allow editing workflows, so the workflow is live in .github/.
+TESTS  : Vitest 1031 → 1040. typecheck, lint, format:check, quality-sweep and actionlint clean.
+         init.sh healthy. Gitleaks full history: 0 findings. OSV package-lock.json: 34 pre-existing
+         advisories. Semgrep full security scan: 22 pre-existing findings; PR baseline vs main is the CI gate.
+NEXT   : Review the security-scan PR. OSV will fail until lockfile advisories are upgraded or given
+         dated, reasoned ignores in osv-scanner.toml. Do not merge until that gate is accepted.
+BLOCKED: none.

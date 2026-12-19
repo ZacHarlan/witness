@@ -1,0 +1,3 @@
+# Fingerprints of reviewed Gitleaks findings, one per line.
+# CI reads this file from the base revision, not from the change under test.
+# Format: commit:file:rule:line
